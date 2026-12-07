@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DCA Simulator — Simulasi Dollar-Cost Averaging Kripto</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="app-header">
+  <div class="header-inner">
+    <div>
+      <h1>DCA Simulator</h1>
+      <p class="subtitle">Simulasi Dollar-Cost Averaging dengan harga historis asli — lihat hasilnya sebelum kamu mulai menabung rutin.</p>
+    </div>
+    <span class="badge">Data harga: Coinbase (publik, tanpa API key)</span>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- ============ CONTROLS ============ -->
+  <section class="card controls" aria-label="Pengaturan simulasi">
+    <h2>Pengaturan Simulasi</h2>
+    <form id="simForm">
+      <div class="grid-form">
+        <div class="field">
+          <label for="coinSelect">Koin</label>
+          <select id="coinSelect">
+            <option value="SOL">SOL — Solana</option>
+            <option value="BTC">BTC — Bitcoin</option>
+            <option value="ETH">ETH — Ethereum</option>
+            <option value="XRP">XRP — Ripple</option>
+            <option value="DOGE">DOGE — Dogecoin</option>
+            <option value="ADA">ADA — Cardano</option>
+            <option value="LINK">LINK — Chainlink</option>
+            <option value="AVAX">AVAX — Avalanche</option>
+            <option value="LTC">LTC — Litecoin</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="amountInput">Jumlah per pembelian (USD)</label>
+          <input id="amountInput" type="number" min="1" step="1" value="100" required>
+        </div>
+
+        <div class="field">
+          <label for="frequencySelect">Frekuensi pembelian</label>
+          <select id="frequencySelect">
+            <option value="daily">Harian</option>
+            <option value="weekly" selected>Mingguan</option>
+            <option value="monthly">Bulanan</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="feeInput">Fee per pembelian (%)</label>
+          <input id="feeInput" type="number" min="0" max="10" step="0.05" value="0.1">
+        </div>
+      </div>
+
+      <fieldset class="range-fieldset">
+        <legend>Rentang waktu</legend>
+        <div class="range-presets" role="group" aria-label="Preset rentang waktu">
+          <button type="button" class="range-btn" data-range="6m">6 bulan</button>
+          <button type="button" class="range-btn" data-range="1y">1 tahun</button>
+          <button type="button" class="range-btn" data-range="2y" aria-pressed="true">2 tahun</button>
+          <button type="button" class="range-btn" data-range="3y">3 tahun</button>
+          <button type="button" class="range-btn" data-range="5y">5 tahun</button>
+          <button type="button" class="range-btn" data-range="custom">Kustom</button>
+        </div>
+        <div id="customDates" class="custom-dates" hidden>
+          <div class="field">
+            <label for="startDate">Tanggal mulai</label>
+            <input id="startDate" type="date">
+          </div>
+          <div class="field">
+            <label for="endDate">Tanggal akhir</label>
+            <input id="endDate" type="date">
+          </div>
+        </div>
+      </fieldset>
+
+      <button id="simulateBtn" type="submit" class="btn-primary">Jalankan Simulasi</button>
+      <p id="statusMsg" class="status-msg" role="status" aria-live="polite"></p>
+      <p class="hint">Harga diambil langsung dari API publik Coinbase (USD). Simulasi ini hanya alat edukasi — bukan saran investasi.</p>
+    </form>
+  </section>
+
+  <!-- ============ RESULTS ============ -->
+  <section id="resultsSection" class="results" hidden aria-label="Hasil simulasi">
+    <h2>Hasil Simulasi <span id="resultSummary" class="result-summary"></span></h2>
+    <p id="priceNote" class="price-note"></p>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-label">Total Investasi</span>
+        <strong id="statTotalInvested" class="stat-value">—</strong>
+        <span id="statPurchases" class="stat-sub">—</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Nilai Akhir Portofolio</span>
+        <strong id="statFinalValue" class="stat-value">—</strong>
+        <span id="statLastPrice" class="stat-sub">—</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Profit / Rugi</span>
+        <strong id="statProfit" class="stat-value">—</strong>
+        <span id="statRoi" class="stat-sub">—</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Koin Terkumpul</span>
+        <strong id="statCoins" class="stat-value">—</strong>
+        <span class="stat-sub">Harga beli rata-rata</span>
+        <strong id="statAvgPrice" class="stat-value small">—</strong>
+      </div>
+    </div>
+
+    <div class="card chart-card">
+      <div class="chart-head">
+        <h3>Nilai Portofolio vs Total Investasi</h3>
+        <div class="legend">
+          <span><i class="dot dot-portfolio"></i> Nilai portofolio</span>
+          <span><i class="dot dot-invested"></i> Total investasi</span>
+        </div>
+      </div>
+      <canvas id="chartCanvas" width="900" height="340" aria-label="Grafik nilai portofolio terhadap total investasi"></canvas>
+    </div>
+
+    <div class="card compare-card">
+      <h3>Bandingkan dengan Lump Sum</h3>
+      <p class="compare-desc">Jika seluruh dana yang sama dibelikan sekaligus di tanggal pembelian pertama:</p>
+      <div class="compare-grid">
+        <div>
+          <span class="stat-label">Nilai akhir lump sum</span>
+          <strong id="lumpFinal" class="stat-value">—</strong>
+        </div>
+        <div>
+          <span class="stat-label">Profit / rugi lump sum</span>
+          <strong id="lumpProfit" class="stat-value">—</strong>
+          <span id="lumpRoi" class="stat-sub">—</span>
+        </div>
+        <div>
+          <span class="stat-label">Selisih vs DCA</span>
+          <strong id="lumpDiff" class="stat-value">—</strong>
+          <span id="lumpDiffNote" class="stat-sub">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-head">
+        <h3>Detail Per Pembelian <span id="purchasesCount" class="stat-sub"></span></h3>
+        <button id="csvBtn" type="button" class="btn-secondary">Unduh CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tanggal</th>
+              <th>Harga (USD)</th>
+              <th>Investasi (USD)</th>
+              <th>Fee (USD)</th>
+              <th>Koin Dibeli</th>
+              <th>Total Koin</th>
+            </tr>
+          </thead>
+          <tbody id="purchasesBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SAVED SCENARIOS ============ -->
+  <section class="card scenarios" aria-label="Skenario tersimpan">
+    <h2>Skenario Tersimpan</h2>
+    <div class="save-row">
+      <input id="scenarioName" type="text" placeholder="Nama skenario, mis. SOL mingguan $100" maxlength="80" aria-label="Nama skenario">
+      <button id="saveScenarioBtn" type="button" class="btn-secondary" disabled>Simpan Skenario Ini</button>
+    </div>
+    <p id="scenariosEmpty" class="empty-note">Belum ada skenario tersimpan. Jalankan simulasi lalu simpan untuk membandingkan strategi nanti.</p>
+    <ul id="scenariosList" class="scenarios-list"></ul>
+    <p class="hint">Skenario tersimpan di browser ini (localStorage) dan bisa dimuat ulang atau dihapus kapan saja.</p>
+  </section>
+
+</main>
+
+<footer class="app-footer">
+  <p>DCA Simulator — data harga historis dari Coinbase Exchange public API. Bukan saran keuangan atau investasi.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
