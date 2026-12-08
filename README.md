@@ -34,7 +34,7 @@ bagaimana hasilnya seandainya strategi itu dijalankan di masa lalu.
   - Perbandingan dengan strategi **lump sum** (beli sekaligus di awal dengan dana yang sama)
   - Tabel detail per pembelian, bisa diunduh sebagai **CSV** (dalam USD)
   - **Metrik risiko**: max drawdown, volatilitas tahunan, hari terbaik dan hari terburuk
-  - **Perbandingan 2 koin**: jalankan koin kedua dengan pengaturan yang sama, lihat grafik dan hasilnya berdampingan
+  - **Perbandingan dengan koin pilihan**: jalankan koin kedua dengan pengaturan yang sama, lihat grafik dan hasilnya berdampingan (judul kartu dan label mengikuti koin pembanding yang dipilih)
   - **Unduh ringkasan & grafik**: ringkasan hasil sebagai CSV (`dca-summary-<koin>-<tanggal>.csv`, dalam USD) dan grafik sebagai PNG (`dca-chart-<koin>-<tanggal>.png`)
 - **Mata uang tampilan USD / IDR**: toggle USD/IDR di form; jumlah per pembelian tetap dalam USD, semua nilai uang yang ditampilkan dikonversi ke IDR. Kurs USD/IDR diambil dari open.er-api.com, cadangan CoinGecko (USDT/IDR), lalu kurs terakhir yang tersimpan; kalau tidak ada kurs, tampilan tetap USD dengan catatan
 - **Mode gelap**: tombol Mode Gelap/Terang di header, tersimpan di browser dan mengikuti pengaturan sistem saat pertama kali dibuka

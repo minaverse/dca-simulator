@@ -14,7 +14,7 @@
       <p class="subtitle">Simulasi Dollar-Cost Averaging dengan harga historis asli — lihat hasilnya sebelum kamu mulai menabung rutin.</p>
     </div>
     <span class="badge">Data harga: Coinbase (publik, tanpa API key)</span>
-    <button id="btnTheme" type="button" class="theme-btn">Mode Gelap</button>
+    <button id="btnTheme" type="button" class="theme-btn" aria-label="Aktifkan mode gelap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
   </div>
 </header>
 
@@ -110,11 +110,11 @@
         <div id="customDates" class="custom-dates" hidden>
           <div class="field">
             <label for="startDate">Tanggal mulai</label>
-            <input id="startDate" type="date">
+            <input id="startDate" type="date" disabled>
           </div>
           <div class="field">
             <label for="endDate">Tanggal akhir</label>
-            <input id="endDate" type="date">
+            <input id="endDate" type="date" disabled>
           </div>
         </div>
       </fieldset>
@@ -211,15 +211,15 @@
     </div>
 
     <div class="card compare-card" id="compare2Card" hidden>
-      <h3>Perbandingan 2 Koin</h3>
-      <p class="compare-desc">Koin kedua dijalankan dengan jumlah, frekuensi, fee, dan rentang waktu yang sama.</p>
+      <h3 id="compare2Title">Perbandingan 2 Koin</h3>
+      <p class="compare-desc" id="compare2Desc">Koin kedua dijalankan dengan jumlah, frekuensi, fee, dan rentang waktu yang sama.</p>
       <div class="compare-grid">
         <div>
-          <span class="stat-label">Nilai akhir koin kedua</span>
+          <span class="stat-label" id="compare2FinalLabel">Nilai akhir koin kedua</span>
           <strong id="compare2Final" class="stat-value">—</strong>
         </div>
         <div>
-          <span class="stat-label">ROI koin kedua</span>
+          <span class="stat-label" id="compare2RoiLabel">ROI koin kedua</span>
           <strong id="compare2Roi" class="stat-value">—</strong>
         </div>
         <div>

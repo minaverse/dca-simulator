@@ -45,6 +45,7 @@ body {
 }
 
 .app-header {
+  position: relative;
   background: linear-gradient(135deg, #312e81 0%, #4f46e5 55%, #0ea5e9 100%);
   color: #fff;
   padding: 28px 20px;
@@ -136,6 +137,7 @@ h3 { margin: 0; font-size: 16px; }
   gap: 14px;
   margin-top: 14px;
 }
+.custom-dates input:disabled { opacity: .55; cursor: not-allowed; }
 
 .btn-primary, .btn-secondary {
   border: none;
@@ -287,16 +289,23 @@ thead th { font-size: 12.5px; text-transform: uppercase; letter-spacing: .4px; c
 
 
 .theme-btn {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 42px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: rgba(255, 255, 255, .16);
   border: 1px solid rgba(255, 255, 255, .35);
   color: #fff;
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 13px;
+  border-radius: 50%;
   cursor: pointer;
-  white-space: nowrap;
+  padding: 0;
 }
 .theme-btn:hover { background: rgba(255, 255, 255, .28); }
+.theme-btn svg { width: 20px; height: 20px; }
 .currency-toggle { display: flex; gap: 8px; }
 .currency-toggle .range-btn { flex: 1; }
 .dot-compare { background: var(--accent); }

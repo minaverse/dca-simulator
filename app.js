@@ -52,8 +52,10 @@ const els = {
   csvBtn: $('csvBtn'), summaryBtn: $('summaryBtn'), chartPngBtn: $('chartPngBtn'),
   statDrawdown: $('statDrawdown'), statVolatility: $('statVolatility'),
   statBestDay: $('statBestDay'), statWorstDay: $('statWorstDay'),
-  compare2Card: $('compare2Card'), compare2Final: $('compare2Final'),
-  compare2Roi: $('compare2Roi'), compare2Diff: $('compare2Diff'),
+  compare2Card: $('compare2Card'), compare2Title: $('compare2Title'),
+  compare2Desc: $('compare2Desc'), compare2Final: $('compare2Final'),
+  compare2FinalLabel: $('compare2FinalLabel'), compare2Roi: $('compare2Roi'),
+  compare2RoiLabel: $('compare2RoiLabel'), compare2Diff: $('compare2Diff'),
   legendCompare: $('legendCompare'), legendCompareText: $('legendCompareText'),
   scenarioName: $('scenarioName'), saveScenarioBtn: $('saveScenarioBtn'),
   scenariosList: $('scenariosList'), scenariosEmpty: $('scenariosEmpty'),
@@ -173,9 +175,15 @@ async function setCurrency(next) {
 }
 
 /* ---------- mode gelap ---------- */
+const ICON_SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+const ICON_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  if (els.btnTheme) els.btnTheme.textContent = theme === 'dark' ? 'Mode Terang' : 'Mode Gelap';
+  if (els.btnTheme) {
+    // ikon menunjukkan mode yang akan diaktifkan: bulan di mode terang, matahari di mode gelap
+    els.btnTheme.innerHTML = theme === 'dark' ? ICON_SUN : ICON_MOON;
+    els.btnTheme.setAttribute('aria-label', theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap');
+  }
   try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* abaikan */ }
 }
 function initTheme() {
@@ -409,8 +417,13 @@ function renderResults(config, result, compareResult, options) {
       <td>${fmtCoins(p.cumCoins)}</td>
     </tr>`).join('');
 
-  // perbandingan koin kedua
+  // perbandingan koin kedua — judul dan label mengikuti koin pembanding yang dipilih
   if (compareResult && currentCompareCoin) {
+    const cmpName = COINS[currentCompareCoin] ? COINS[currentCompareCoin].name : currentCompareCoin;
+    els.compare2Title.textContent = `Perbandingan dengan ${cmpName} (${currentCompareCoin})`;
+    els.compare2Desc.textContent = `${cmpName} (${currentCompareCoin}) dijalankan dengan jumlah, frekuensi, fee, dan rentang waktu yang sama.`;
+    els.compare2FinalLabel.textContent = `Nilai akhir ${currentCompareCoin}`;
+    els.compare2RoiLabel.textContent = `ROI ${currentCompareCoin}`;
     els.compare2Card.hidden = false;
     els.compare2Final.textContent = fmtMoney(compareResult.finalValue);
     els.compare2Roi.textContent = 'ROI ' + fmtPct(compareResult.roi);
@@ -674,8 +687,8 @@ function applyScenario(s) {
   els.fee.value = s.feePct;
   // pakai tanggal kustom dari skenario
   selectedRange = 'custom';
-  document.querySelectorAll('.range-btn').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.range === 'custom')));
-  els.customDates.hidden = false;
+  document.querySelectorAll('.range-btn[data-range]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.range === 'custom')));
+  updateRangeUI();
   els.startDate.value = s.start;
   els.endDate.value = s.end;
   els.form.requestSubmit();
@@ -751,11 +764,21 @@ async function runSimulation(event) {
 }
 
 /* ---------- wiring ---------- */
-document.querySelectorAll('.range-btn').forEach((btn) => {
+// Tanggal kustom hanya bisa diisi saat rentang "Kustom" dipilih.
+// Catatan: tombol USD/IDR juga memakai class .range-btn, jadi selektor di sini
+// dibatasi ke tombol yang punya data-range — kalau tidak, klik USD/IDR akan
+// merusak selectedRange (dulu sempat membuat ringkasan menampilkan "undefined").
+function updateRangeUI() {
+  els.customDates.hidden = selectedRange !== 'custom';
+  const disabled = selectedRange !== 'custom';
+  els.startDate.disabled = disabled;
+  els.endDate.disabled = disabled;
+}
+document.querySelectorAll('.range-btn[data-range]').forEach((btn) => {
   btn.addEventListener('click', () => {
     selectedRange = btn.dataset.range;
-    document.querySelectorAll('.range-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
-    els.customDates.hidden = selectedRange !== 'custom';
+    document.querySelectorAll('.range-btn[data-range]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+    updateRangeUI();
     if (selectedRange === 'custom') {
       const today = new Date();
       if (!els.endDate.value) els.endDate.value = toISODate(today);
@@ -793,5 +816,6 @@ window.addEventListener('resize', () => { if (currentResult) drawChart(currentRe
 
 initTheme();
 updateCurrencyUI();
+updateRangeUI();
 if (currency === 'IDR') fetchUsdIdrRate().then(() => { updateCurrencyUI(); if (currentResult && currentConfig) renderResults(currentConfig, currentResult, currentCompareResult, { scroll: false }); });
 renderScenarios();
