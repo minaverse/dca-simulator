@@ -15,16 +15,27 @@ const COINS = {
   LINK: { name: 'Chainlink',product: 'LINK-USD' },
   AVAX: { name: 'Avalanche',product: 'AVAX-USD' },
   LTC:  { name: 'Litecoin', product: 'LTC-USD' },
+  DOT:  { name: 'Polkadot', product: 'DOT-USD' },
+  ATOM: { name: 'Cosmos',   product: 'ATOM-USD' },
+  UNI:  { name: 'Uniswap',  product: 'UNI-USD' },
+  NEAR: { name: 'NEAR Protocol', product: 'NEAR-USD' },
+  SUI:  { name: 'Sui',      product: 'SUI-USD' },
+  BNB:  { name: 'BNB',      product: 'BNB-USD' },
 };
 
 const API_BASE = 'https://api.exchange.coinbase.com';
 const CHUNK_DAYS = 290; // di bawah batas 300 candle per request
 const STORAGE_KEY = 'dcaSimulator.scenarios.v1';
+const CURRENCY_KEY = 'dcaSimulator.currency.v1';
+const RATE_KEY = 'dcaSimulator.usdIdr.v1';
+const THEME_KEY = 'dcaSimulator.theme.v1';
 const MAX_CHART_POINTS = 400;
 
 const $ = (id) => document.getElementById(id);
 const els = {
-  form: $('simForm'), coin: $('coinSelect'), amount: $('amountInput'),
+  form: $('simForm'), coin: $('coinSelect'), compareCoin: $('compareCoinSelect'),
+  btnUsd: $('btnUsd'), btnIdr: $('btnIdr'), idrNote: $('idrNote'), btnTheme: $('btnTheme'),
+  amount: $('amountInput'),
   frequency: $('frequencySelect'), fee: $('feeInput'),
   customDates: $('customDates'), startDate: $('startDate'), endDate: $('endDate'),
   simulateBtn: $('simulateBtn'), statusMsg: $('statusMsg'),
@@ -38,22 +49,44 @@ const els = {
   lumpFinal: $('lumpFinal'), lumpProfit: $('lumpProfit'), lumpRoi: $('lumpRoi'),
   lumpDiff: $('lumpDiff'), lumpDiffNote: $('lumpDiffNote'),
   purchasesBody: $('purchasesBody'), purchasesCount: $('purchasesCount'),
-  csvBtn: $('csvBtn'),
+  csvBtn: $('csvBtn'), summaryBtn: $('summaryBtn'), chartPngBtn: $('chartPngBtn'),
+  statDrawdown: $('statDrawdown'), statVolatility: $('statVolatility'),
+  statBestDay: $('statBestDay'), statWorstDay: $('statWorstDay'),
+  compare2Card: $('compare2Card'), compare2Final: $('compare2Final'),
+  compare2Roi: $('compare2Roi'), compare2Diff: $('compare2Diff'),
+  legendCompare: $('legendCompare'), legendCompareText: $('legendCompareText'),
   scenarioName: $('scenarioName'), saveScenarioBtn: $('saveScenarioBtn'),
   scenariosList: $('scenariosList'), scenariosEmpty: $('scenariosEmpty'),
 };
 
 let currentResult = null;   // hasil simulasi terakhir (untuk simpan skenario & CSV)
 let currentConfig = null;   // konfigurasi simulasi terakhir
+let currentCompareResult = null; // hasil koin kedua, kalau ada
+let currentCompareCoin = null;
 let selectedRange = '2y';   // preset default
+let currency = 'USD';
+try { const c = localStorage.getItem(CURRENCY_KEY); if (c === 'IDR' || c === 'USD') currency = c; } catch (e) { /* abaikan */ }
+let usdIdrRate = null;
+try { const r = Number(localStorage.getItem(RATE_KEY)); if (r > 0) usdIdrRate = r; } catch (e) { /* abaikan */ }
 
 /* ---------- format ---------- */
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const usdCompact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 });
+const idr = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
+const idrCompact = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', notation: 'compact', maximumFractionDigits: 1 });
 const dateFmt = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 const dateShort = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' });
 
 function fmtUsd(n) { return usd.format(n); }
+function fmtMoney(n) {
+  if (currency === 'IDR' && usdIdrRate) return idr.format(n * usdIdrRate);
+  return usd.format(n);
+}
+function fmtMoneyCompact(n) {
+  if (currency === 'IDR' && usdIdrRate) return idrCompact.format(n * usdIdrRate);
+  return usdCompact.format(n);
+}
+function fmtRisk(n) { return n === null || n === undefined || Number.isNaN(n) ? '—' : fmtPct(n); }
 function fmtCoins(n) {
   if (n === 0) return '0';
   if (n >= 1000) return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -68,6 +101,55 @@ function addMonths(d, n) {
   const c = new Date(d.getFullYear(), d.getMonth() + n, 1);
   const day = Math.min(d.getDate(), new Date(c.getFullYear(), c.getMonth() + 1, 0).getDate());
   return new Date(c.getFullYear(), c.getMonth(), day);
+}
+
+/* ---------- mata uang IDR ---------- */
+async function fetchUsdIdrRate() {
+  try {
+    const res = await fetch('https://open.er-api.com/v6/latest/USD');
+    if (res.ok) {
+      const data = await res.json();
+      const rate = data && data.rates && Number(data.rates.IDR);
+      if (rate > 0) { usdIdrRate = rate; try { localStorage.setItem(RATE_KEY, String(rate)); } catch (e) { /* abaikan */ } return rate; }
+    }
+  } catch (e) { /* lanjut ke fallback */ }
+  try {
+    const res2 = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=tether&vs_currencies=idr');
+    if (res2.ok) {
+      const data2 = await res2.json();
+      const rate2 = data2 && data2.tether && Number(data2.tether.idr);
+      if (rate2 > 0) { usdIdrRate = rate2; try { localStorage.setItem(RATE_KEY, String(rate2)); } catch (e) { /* abaikan */ } return rate2; }
+    }
+  } catch (e) { /* abaikan */ }
+  return usdIdrRate;
+}
+
+function updateCurrencyUI() {
+  if (els.btnUsd) els.btnUsd.setAttribute('aria-pressed', String(currency === 'USD'));
+  if (els.btnIdr) els.btnIdr.setAttribute('aria-pressed', String(currency === 'IDR'));
+  if (els.idrNote) els.idrNote.hidden = !(currency === 'IDR' && !usdIdrRate);
+}
+
+async function setCurrency(next) {
+  currency = next;
+  try { localStorage.setItem(CURRENCY_KEY, currency); } catch (e) { /* abaikan */ }
+  if (currency === 'IDR' && !usdIdrRate) await fetchUsdIdrRate();
+  updateCurrencyUI();
+  if (currentResult && currentConfig) renderResults(currentConfig, currentResult, currentCompareResult, { scroll: false });
+  renderScenarios();
+}
+
+/* ---------- mode gelap ---------- */
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  if (els.btnTheme) els.btnTheme.textContent = theme === 'dark' ? 'Mode Terang' : 'Mode Gelap';
+  try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* abaikan */ }
+}
+function initTheme() {
+  let saved = null;
+  try { saved = localStorage.getItem(THEME_KEY); } catch (e) { /* abaikan */ }
+  if (saved === 'dark' || saved === 'light') applyTheme(saved);
+  else applyTheme(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 }
 
 /* ---------- rentang waktu ---------- */
@@ -195,9 +277,32 @@ function computeDCA(candles, config) {
     };
   }
 
+  // Metrik risiko dari harga penutupan harian dan nilai portofolio
+  let risk = { maxDrawdown: null, volatility: null, bestDay: null, worstDay: null };
+  if (candles.length >= 2) {
+    const rets = [];
+    for (let i = 1; i < candles.length; i++) {
+      const prev = candles[i - 1].close;
+      if (prev > 0) rets.push((candles[i].close - prev) / prev);
+    }
+    if (rets.length > 0) {
+      risk.bestDay = Math.max(...rets) * 100;
+      risk.worstDay = Math.min(...rets) * 100;
+      const mean = rets.reduce((s, v) => s + v, 0) / rets.length;
+      const variance = rets.reduce((s, v) => s + (v - mean) * (v - mean), 0) / rets.length;
+      risk.volatility = Math.sqrt(variance) * Math.sqrt(365) * 100;
+    }
+  }
+  let peak = 0, maxDd = 0;
+  for (const pr of purchases) {
+    if (pr.valueAtDate > peak) peak = pr.valueAtDate;
+    if (peak > 0) maxDd = Math.max(maxDd, ((peak - pr.valueAtDate) / peak) * 100);
+  }
+  if (purchases.length > 0) risk.maxDrawdown = maxDd;
+
   return {
     purchases, totalInvested, totalFees, totalCoins,
-    finalValue, profit, roi, avgPrice, lastPrice, lastDate, lump,
+    finalValue, profit, roi, avgPrice, lastPrice, lastDate, lump, risk,
   };
 }
 
@@ -207,29 +312,37 @@ function setStatus(msg, kind) {
   els.statusMsg.className = 'status-msg' + (kind ? ' ' + kind : '');
 }
 
-function renderResults(config, result) {
+function renderResults(config, result, compareResult, options) {
   const coin = config.coin;
-  els.resultSummary.textContent = `— ${coin} · ${fmtUsd(config.amount)} / ${freqLabel(config.frequency)} · ${rangeLabel()}`;
-  els.priceNote.textContent = `Harga valuasi: ${fmtUsd(result.lastPrice)} per ${coin} (penutupan ${dateFmt.format(result.lastDate)}).`;
+  els.resultSummary.textContent = `— ${coin} · ${fmtMoney(config.amount)} / ${freqLabel(config.frequency)} · ${rangeLabel()}`;
+  els.priceNote.textContent = `Harga valuasi: ${fmtMoney(result.lastPrice)} per ${coin} (penutupan ${dateFmt.format(result.lastDate)}).`;
 
-  els.statTotalInvested.textContent = fmtUsd(result.totalInvested);
-  els.statPurchases.textContent = `${result.purchases.length}× pembelian · fee total ${fmtUsd(result.totalFees)}`;
-  els.statFinalValue.textContent = fmtUsd(result.finalValue);
-  els.statLastPrice.textContent = `1 ${coin} = ${fmtUsd(result.lastPrice)}`;
-  els.statProfit.textContent = (result.profit >= 0 ? '+' : '−') + fmtUsd(Math.abs(result.profit));
+  els.statTotalInvested.textContent = fmtMoney(result.totalInvested);
+  els.statPurchases.textContent = `${result.purchases.length}× pembelian · fee total ${fmtMoney(result.totalFees)}`;
+  els.statFinalValue.textContent = fmtMoney(result.finalValue);
+  els.statLastPrice.textContent = `1 ${coin} = ${fmtMoney(result.lastPrice)}`;
+  els.statProfit.textContent = (result.profit >= 0 ? '+' : '−') + fmtMoney(Math.abs(result.profit));
   els.statProfit.className = 'stat-value ' + (result.profit >= 0 ? 'positive' : 'negative');
   els.statRoi.textContent = 'ROI ' + fmtPct(result.roi);
   els.statRoi.className = 'stat-sub ' + (result.roi >= 0 ? 'positive' : 'negative');
   els.statCoins.textContent = `${fmtCoins(result.totalCoins)} ${coin}`;
-  els.statAvgPrice.textContent = fmtUsd(result.avgPrice) + ` / ${coin}`;
+  els.statAvgPrice.textContent = fmtMoney(result.avgPrice) + ` / ${coin}`;
+
+  // metrik risiko
+  if (result.risk) {
+    els.statDrawdown.textContent = result.risk.maxDrawdown === null ? '—' : '−' + result.risk.maxDrawdown.toFixed(2) + '%';
+    els.statVolatility.textContent = result.risk.volatility === null ? '—' : result.risk.volatility.toFixed(2) + '%';
+    els.statBestDay.textContent = fmtRisk(result.risk.bestDay);
+    els.statWorstDay.textContent = fmtRisk(result.risk.worstDay);
+  }
 
   if (result.lump) {
-    els.lumpFinal.textContent = fmtUsd(result.lump.finalValue);
-    els.lumpProfit.textContent = (result.lump.profit >= 0 ? '+' : '−') + fmtUsd(Math.abs(result.lump.profit));
+    els.lumpFinal.textContent = fmtMoney(result.lump.finalValue);
+    els.lumpProfit.textContent = (result.lump.profit >= 0 ? '+' : '−') + fmtMoney(Math.abs(result.lump.profit));
     els.lumpProfit.className = 'stat-value ' + (result.lump.profit >= 0 ? 'positive' : 'negative');
     els.lumpRoi.textContent = 'ROI ' + fmtPct(result.lump.roi);
     const diff = result.finalValue - result.lump.finalValue;
-    els.lumpDiff.textContent = (diff >= 0 ? '+' : '−') + fmtUsd(Math.abs(diff));
+    els.lumpDiff.textContent = (diff >= 0 ? '+' : '−') + fmtMoney(Math.abs(diff));
     els.lumpDiff.className = 'stat-value ' + (diff >= 0 ? 'positive' : 'negative');
     els.lumpDiffNote.textContent = diff >= 0 ? 'DCA lebih baik dari lump sum' : 'Lump sum lebih baik dari DCA';
   }
@@ -239,17 +352,31 @@ function renderResults(config, result) {
   els.purchasesBody.innerHTML = result.purchases.map((p) => `
     <tr>
       <td>${dateFmt.format(p.date)}</td>
-      <td>${fmtUsd(p.price)}</td>
-      <td>${fmtUsd(p.amount)}</td>
-      <td>${fmtUsd(p.fee)}</td>
+      <td>${fmtMoney(p.price)}</td>
+      <td>${fmtMoney(p.amount)}</td>
+      <td>${fmtMoney(p.fee)}</td>
       <td>${fmtCoins(p.coins)}</td>
       <td>${fmtCoins(p.cumCoins)}</td>
     </tr>`).join('');
 
-  drawChart(result.purchases);
+  // perbandingan koin kedua
+  if (compareResult && currentCompareCoin) {
+    els.compare2Card.hidden = false;
+    els.compare2Final.textContent = fmtMoney(compareResult.finalValue);
+    els.compare2Roi.textContent = 'ROI ' + fmtPct(compareResult.roi);
+    const diff2 = compareResult.finalValue - result.finalValue;
+    els.compare2Diff.textContent = (diff2 >= 0 ? '+' : '−') + fmtMoney(Math.abs(diff2));
+    els.legendCompare.hidden = false;
+    els.legendCompareText.textContent = 'Nilai portofolio ' + currentCompareCoin;
+  } else {
+    els.compare2Card.hidden = true;
+    els.legendCompare.hidden = true;
+  }
+
+  drawChart(result.purchases, compareResult ? compareResult.purchases : null, currentCompareCoin);
   els.results.hidden = false;
   els.saveScenarioBtn.disabled = false;
-  els.results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (!options || options.scroll !== false) els.results.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function freqLabel(f) {
@@ -257,7 +384,7 @@ function freqLabel(f) {
 }
 
 /* ---------- grafik ---------- */
-function drawChart(purchases) {
+function drawChart(purchases, comparePurchases, compareCoin) {
   const canvas = els.chart;
   const ctx = canvas.getContext('2d');
   const dpr = window.devicePixelRatio || 1;
@@ -279,18 +406,32 @@ function drawChart(purchases) {
 
   const padL = 70, padR = 14, padT = 14, padB = 30;
   const plotW = w - padL - padR, plotH = h - padT - padB;
-  const maxVal = Math.max(...pts.map((p) => p.valueAtDate), ...pts.map((p) => p.cumInvested)) * 1.05 || 1;
+  let maxVal = Math.max(...pts.map((p) => p.valueAtDate), ...pts.map((p) => p.cumInvested)) * 1.05 || 1;
+  let comparePts = null;
+  if (comparePurchases && comparePurchases.length > 0) {
+    comparePts = comparePurchases;
+    if (comparePts.length > MAX_CHART_POINTS) {
+      const step = Math.ceil(comparePts.length / MAX_CHART_POINTS);
+      comparePts = comparePts.filter((_, i) => i % step === 0);
+      if (comparePts[comparePts.length - 1] !== comparePurchases[comparePurchases.length - 1]) comparePts.push(comparePurchases[comparePurchases.length - 1]);
+    }
+    maxVal = Math.max(maxVal, Math.max(...comparePts.map((cp) => cp.valueAtDate)) * 1.05);
+  }
   const x = (i) => padL + (pts.length === 1 ? plotW / 2 : (i / (pts.length - 1)) * plotW);
   const y = (v) => padT + plotH - (v / maxVal) * plotH;
 
-  // grid + label sumbu Y
-  ctx.strokeStyle = '#e8ebf2'; ctx.fillStyle = '#5b6478';
+  // grid + label sumbu Y (mengikuti tema)
+  const themeStyles = getComputedStyle(document.documentElement);
+  const gridColor = (themeStyles.getPropertyValue('--border') || '#e8ebf2').trim() || '#e8ebf2';
+  const textColor = (themeStyles.getPropertyValue('--muted') || '#5b6478').trim() || '#5b6478';
+  const isDark = document.documentElement.dataset.theme === 'dark';
+  ctx.strokeStyle = gridColor; ctx.fillStyle = textColor;
   ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'right';
   for (let g = 0; g <= 4; g++) {
     const val = (maxVal / 4) * g;
     const gy = y(val);
     ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(w - padR, gy); ctx.stroke();
-    ctx.fillText(usdCompact.format(val), padL - 8, gy + 4);
+    ctx.fillText(fmtMoneyCompact(val), padL - 8, gy + 4);
   }
   // label sumbu X
   ctx.textAlign = 'center';
@@ -300,7 +441,12 @@ function drawChart(purchases) {
   // garis total investasi
   drawLine(ctx, pts, x, y, (p) => p.cumInvested, '#d97706');
   // garis nilai portofolio
-  drawLine(ctx, pts, x, y, (p) => p.valueAtDate, '#4f46e5', true);
+  drawLine(ctx, pts, x, y, (p) => p.valueAtDate, isDark ? '#818cf8' : '#4f46e5', true);
+  // garis koin kedua (tanggal sama, jadi pakai indeks yang sama)
+  if (comparePts) {
+    const cx = (i) => padL + (comparePts.length === 1 ? plotW / 2 : (i / (comparePts.length - 1)) * plotW);
+    drawLine(ctx, comparePts, cx, y, (cp) => cp.valueAtDate, '#0ea5e9', false);
+  }
 }
 
 function drawLine(ctx, pts, x, y, getVal, color, fill) {
@@ -332,6 +478,71 @@ function exportCSV() {
   URL.revokeObjectURL(a.href);
 }
 
+/* ---------- unduh ringkasan & grafik ---------- */
+function downloadBlob(blob, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function exportSummary() {
+  if (!currentResult || !currentConfig) return;
+  const coin = currentConfig.coin.toLowerCase();
+  const date = toISODate(new Date());
+  const r = currentResult;
+  const rows = [
+    ['DCA Simulator - Ringkasan'],
+    ['Koin', currentConfig.coin],
+    ['Jumlah per pembelian (USD)', currentConfig.amount.toFixed(2)],
+    ['Frekuensi', freqLabel(currentConfig.frequency)],
+    ['Rentang', rangeLabel()],
+    ['Fee (%)', currentConfig.feePct],
+    ['Mata uang tampilan', currency],
+    [],
+    ['Total Investasi (USD)', r.totalInvested.toFixed(2)],
+    ['Nilai Akhir (USD)', r.finalValue.toFixed(2)],
+    ['Profit/Rugi (USD)', r.profit.toFixed(2)],
+    ['ROI (%)', r.roi.toFixed(2)],
+    ['Koin Terkumpul', r.totalCoins.toFixed(6)],
+    ['Harga Beli Rata-rata (USD)', r.avgPrice.toFixed(2)],
+    ['Harga Terakhir (USD)', r.lastPrice.toFixed(2)],
+    ['Jumlah Pembelian', r.purchases.length],
+    ['Fee Total (USD)', r.totalFees.toFixed(2)],
+  ];
+  if (r.lump) {
+    rows.push(['Lump Sum Nilai Akhir (USD)', r.lump.finalValue.toFixed(2)]);
+    rows.push(['Lump Sum ROI (%)', r.lump.roi.toFixed(2)]);
+  }
+  if (r.risk) {
+    rows.push(['Max Drawdown (%)', r.risk.maxDrawdown === null ? '' : r.risk.maxDrawdown.toFixed(2)]);
+    rows.push(['Volatilitas Tahunan (%)', r.risk.volatility === null ? '' : r.risk.volatility.toFixed(2)]);
+    rows.push(['Hari Terbaik (%)', r.risk.bestDay === null ? '' : r.risk.bestDay.toFixed(2)]);
+    rows.push(['Hari Terburuk (%)', r.risk.worstDay === null ? '' : r.risk.worstDay.toFixed(2)]);
+  }
+  if (currentCompareResult && currentCompareCoin) {
+    rows.push(['Koin Kedua', currentCompareCoin]);
+    rows.push(['Nilai Akhir Koin Kedua (USD)', currentCompareResult.finalValue.toFixed(2)]);
+    rows.push(['ROI Koin Kedua (%)', currentCompareResult.roi.toFixed(2)]);
+  }
+  rows.push(['Catatan', 'Semua nilai uang dalam ringkasan ini dalam USD.']);
+  const csv = '\uFEFF' + rows.map((row) => row.map((v) => {
+    const s = String(v === undefined || v === null ? '' : v);
+    return s.includes(',') || s.includes('"') ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }).join(',')).join('\n');
+  downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `dca-summary-${coin}-${date}.csv`);
+}
+
+function exportChartPng() {
+  if (!currentResult) return;
+  const coin = currentConfig.coin.toLowerCase();
+  const date = toISODate(new Date());
+  els.chart.toBlob((blob) => {
+    if (blob) downloadBlob(blob, `dca-chart-${coin}-${date}.png`);
+  }, 'image/png');
+}
+
 /* ---------- skenario tersimpan ---------- */
 function loadScenarios() {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
@@ -348,7 +559,7 @@ function renderScenarios() {
     <li>
       <div class="scenario-meta">
         <strong>${escapeHtml(s.name)}</strong>
-        <small>${s.coin} · ${fmtUsd(s.amount)} / ${freqLabel(s.frequency)} · ${s.rangeLabel} · fee ${s.feePct}% — Nilai akhir ${fmtUsd(s.result.finalValue)} (ROI ${fmtPct(s.result.roi)}) · disimpan ${dateFmt.format(new Date(s.createdAt))}</small>
+        <small>${s.coin} · ${fmtMoney(s.amount)} / ${freqLabel(s.frequency)} · ${s.rangeLabel} · fee ${s.feePct}% — Nilai akhir ${fmtMoney(s.result.finalValue)} (ROI ${fmtPct(s.result.roi)}) · disimpan ${dateFmt.format(new Date(s.createdAt))}</small>
       </div>
       <div class="scenario-actions">
         <button class="btn-mini" data-load="${s.id}" type="button">Muat</button>
@@ -363,12 +574,13 @@ function escapeHtml(str) {
 
 function saveScenario() {
   if (!currentResult || !currentConfig) return;
-  const name = els.scenarioName.value.trim() || `${currentConfig.coin} ${freqLabel(currentConfig.frequency)} ${fmtUsd(currentConfig.amount)}`;
+  const name = els.scenarioName.value.trim() || `${currentConfig.coin} ${freqLabel(currentConfig.frequency)} ${fmtMoney(currentConfig.amount)}`;
   const list = loadScenarios();
   list.unshift({
     id: Date.now().toString(36),
     name,
     coin: currentConfig.coin,
+    compareCoin: currentCompareCoin || '',
     amount: currentConfig.amount,
     frequency: currentConfig.frequency,
     feePct: currentConfig.feePct,
@@ -394,6 +606,7 @@ function saveScenario() {
 
 function applyScenario(s) {
   els.coin.value = s.coin;
+  if (els.compareCoin) els.compareCoin.value = s.compareCoin || '';
   els.amount.value = s.amount;
   els.frequency.value = s.frequency;
   els.fee.value = s.feePct;
@@ -415,6 +628,7 @@ async function runSimulation(event) {
 
   const config = {
     coin: els.coin.value,
+    compareCoin: els.compareCoin ? els.compareCoin.value : '',
     amount: Number(els.amount.value),
     frequency: els.frequency.value,
     feePct: Number(els.fee.value) || 0,
@@ -427,17 +641,39 @@ async function runSimulation(event) {
   els.results.hidden = true;
   currentResult = null;
   currentConfig = null;
+  currentCompareResult = null;
+  currentCompareCoin = null;
   els.saveScenarioBtn.disabled = true;
 
   try {
+    if (currency === 'IDR') await fetchUsdIdrRate();
+    updateCurrencyUI();
     const candles = await fetchCandles(COINS[config.coin].product, config.start, config.end);
     if (candles.length === 0) throw new Error('Tidak ada data harga untuk rentang ini.');
     const result = computeDCA(candles, config);
     if (result.purchases.length === 0) throw new Error('Tidak ada pembelian yang terjadwal pada rentang ini.');
     currentResult = result;
     currentConfig = config;
-    setStatus(`Simulasi selesai — ${result.purchases.length} pembelian ${COINS[config.coin].name} (${config.coin}).`, '');
-    renderResults(config, result);
+    let compareWarning = null;
+    // koin kedua (opsional, koin berbeda, jadwal sama)
+    if (config.compareCoin && config.compareCoin !== config.coin && COINS[config.compareCoin]) {
+      try {
+        const candles2 = await fetchCandles(COINS[config.compareCoin].product, config.start, config.end);
+        if (candles2.length > 0) {
+          const result2 = computeDCA(candles2, { ...config, coin: config.compareCoin });
+          if (result2.purchases.length > 0) {
+            currentCompareResult = result2;
+            currentCompareCoin = config.compareCoin;
+          }
+        }
+      } catch (e) {
+        console.error(e);
+        compareWarning = `Simulasi utama selesai, tapi koin kedua (${config.compareCoin}) gagal dimuat: ${e.message}`;
+      }
+    }
+    if (compareWarning) setStatus(compareWarning, 'error');
+    else setStatus(`Simulasi selesai — ${result.purchases.length} pembelian ${COINS[config.coin].name} (${config.coin}).`, '');
+    renderResults(config, result, currentCompareResult);
   } catch (err) {
     console.error(err);
     setStatus('Gagal mengambil data harga: ' + err.message + ' Coba lagi sebentar lagi.', 'error');
@@ -462,6 +698,14 @@ document.querySelectorAll('.range-btn').forEach((btn) => {
 
 els.form.addEventListener('submit', runSimulation);
 els.csvBtn.addEventListener('click', exportCSV);
+if (els.summaryBtn) els.summaryBtn.addEventListener('click', exportSummary);
+if (els.chartPngBtn) els.chartPngBtn.addEventListener('click', exportChartPng);
+if (els.btnUsd) els.btnUsd.addEventListener('click', () => setCurrency('USD'));
+if (els.btnIdr) els.btnIdr.addEventListener('click', () => setCurrency('IDR'));
+if (els.btnTheme) els.btnTheme.addEventListener('click', () => {
+  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  if (currentResult) drawChart(currentResult.purchases, currentCompareResult ? currentCompareResult.purchases : null, currentCompareCoin);
+});
 els.saveScenarioBtn.addEventListener('click', saveScenario);
 
 els.scenariosList.addEventListener('click', (e) => {
@@ -477,6 +721,9 @@ els.scenariosList.addEventListener('click', (e) => {
   }
 });
 
-window.addEventListener('resize', () => { if (currentResult) drawChart(currentResult.purchases); });
+window.addEventListener('resize', () => { if (currentResult) drawChart(currentResult.purchases, currentCompareResult ? currentCompareResult.purchases : null, currentCompareCoin); });
 
+initTheme();
+updateCurrencyUI();
+if (currency === 'IDR') fetchUsdIdrRate().then(() => { updateCurrencyUI(); if (currentResult && currentConfig) renderResults(currentConfig, currentResult, currentCompareResult, { scroll: false }); });
 renderScenarios();
