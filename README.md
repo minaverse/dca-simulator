@@ -4,6 +4,10 @@ Simulasi **Dollar-Cost Averaging (DCA)** untuk kripto dengan harga historis asli
 Coba berbagai strategi menabung rutin — harian, mingguan, atau bulanan — dan lihat
 bagaimana hasilnya seandainya strategi itu dijalankan di masa lalu.
 
+## Tampilan
+
+![Hasil simulasi DCA](screenshot-results.png)
+
 ## Fitur
 
 - **9 koin**: SOL, BTC, ETH, XRP, DOGE, ADA, LINK, AVAX, LTC
