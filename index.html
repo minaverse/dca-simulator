@@ -14,6 +14,7 @@
       <p class="subtitle">Simulasi Dollar-Cost Averaging dengan harga historis asli — lihat hasilnya sebelum kamu mulai menabung rutin.</p>
     </div>
     <span class="badge">Data harga: Coinbase (publik, tanpa API key)</span>
+    <button id="btnTheme" type="button" class="theme-btn">Mode Gelap</button>
   </div>
 </header>
 
@@ -36,7 +37,44 @@
             <option value="LINK">LINK — Chainlink</option>
             <option value="AVAX">AVAX — Avalanche</option>
             <option value="LTC">LTC — Litecoin</option>
+            <option value="DOT">DOT — Polkadot</option>
+            <option value="ATOM">ATOM — Cosmos</option>
+            <option value="UNI">UNI — Uniswap</option>
+            <option value="NEAR">NEAR — NEAR Protocol</option>
+            <option value="SUI">SUI — Sui</option>
+            <option value="BNB">BNB — BNB</option>
           </select>
+        </div>
+
+        <div class="field">
+          <label for="compareCoinSelect">Bandingkan dengan koin kedua (opsional)</label>
+          <select id="compareCoinSelect">
+            <option value="">Tidak ada</option>
+            <option value="SOL">SOL — Solana</option>
+            <option value="BTC">BTC — Bitcoin</option>
+            <option value="ETH">ETH — Ethereum</option>
+            <option value="XRP">XRP — Ripple</option>
+            <option value="DOGE">DOGE — Dogecoin</option>
+            <option value="ADA">ADA — Cardano</option>
+            <option value="LINK">LINK — Chainlink</option>
+            <option value="AVAX">AVAX — Avalanche</option>
+            <option value="LTC">LTC — Litecoin</option>
+            <option value="DOT">DOT — Polkadot</option>
+            <option value="ATOM">ATOM — Cosmos</option>
+            <option value="UNI">UNI — Uniswap</option>
+            <option value="NEAR">NEAR — NEAR Protocol</option>
+            <option value="SUI">SUI — Sui</option>
+            <option value="BNB">BNB — BNB</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Mata Uang Tampilan</label>
+          <div class="currency-toggle" role="group" aria-label="Mata uang tampilan">
+            <button type="button" id="btnUsd" class="range-btn" aria-pressed="true">USD</button>
+            <button type="button" id="btnIdr" class="range-btn" aria-pressed="false">IDR</button>
+          </div>
+          <p id="idrNote" class="hint" hidden>Kurs USD/IDR belum tersedia, tampilan tetap USD.</p>
         </div>
 
         <div class="field">
@@ -116,12 +154,36 @@
       </div>
     </div>
 
+    <div class="card risk-card">
+      <h3>Metrik Risiko</h3>
+      <p class="compare-desc">Dihitung dari harga penutupan harian dan nilai portofolio selama simulasi.</p>
+      <div class="compare-grid">
+        <div>
+          <span class="stat-label">Max Drawdown</span>
+          <strong id="statDrawdown" class="stat-value">—</strong>
+        </div>
+        <div>
+          <span class="stat-label">Volatilitas Tahunan</span>
+          <strong id="statVolatility" class="stat-value">—</strong>
+        </div>
+        <div>
+          <span class="stat-label">Hari Terbaik</span>
+          <strong id="statBestDay" class="stat-value">—</strong>
+        </div>
+        <div>
+          <span class="stat-label">Hari Terburuk</span>
+          <strong id="statWorstDay" class="stat-value">—</strong>
+        </div>
+      </div>
+    </div>
+
     <div class="card chart-card">
       <div class="chart-head">
         <h3>Nilai Portofolio vs Total Investasi</h3>
         <div class="legend">
           <span><i class="dot dot-portfolio"></i> Nilai portofolio</span>
           <span><i class="dot dot-invested"></i> Total investasi</span>
+          <span id="legendCompare" hidden><i class="dot dot-compare"></i> <span id="legendCompareText">Koin kedua</span></span>
         </div>
       </div>
       <canvas id="chartCanvas" width="900" height="340" aria-label="Grafik nilai portofolio terhadap total investasi"></canvas>
@@ -146,6 +208,36 @@
           <span id="lumpDiffNote" class="stat-sub">—</span>
         </div>
       </div>
+    </div>
+
+    <div class="card compare-card" id="compare2Card" hidden>
+      <h3>Perbandingan 2 Koin</h3>
+      <p class="compare-desc">Koin kedua dijalankan dengan jumlah, frekuensi, fee, dan rentang waktu yang sama.</p>
+      <div class="compare-grid">
+        <div>
+          <span class="stat-label">Nilai akhir koin kedua</span>
+          <strong id="compare2Final" class="stat-value">—</strong>
+        </div>
+        <div>
+          <span class="stat-label">ROI koin kedua</span>
+          <strong id="compare2Roi" class="stat-value">—</strong>
+        </div>
+        <div>
+          <span class="stat-label">Selisih vs koin utama</span>
+          <strong id="compare2Diff" class="stat-value">—</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-head">
+        <h3>Unduh Hasil</h3>
+        <div>
+          <button id="summaryBtn" type="button" class="btn-secondary">Unduh Ringkasan</button>
+          <button id="chartPngBtn" type="button" class="btn-secondary">Unduh Grafik PNG</button>
+        </div>
+      </div>
+      <p class="compare-desc">Ringkasan diunduh sebagai CSV (dalam USD). Grafik diunduh sebagai gambar PNG.</p>
     </div>
 
     <div class="card">

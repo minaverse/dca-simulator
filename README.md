@@ -24,7 +24,7 @@ bagaimana hasilnya seandainya strategi itu dijalankan di masa lalu.
 
 ## Fitur
 
-- **9 koin**: SOL, BTC, ETH, XRP, DOGE, ADA, LINK, AVAX, LTC
+- **15 koin**: SOL, BTC, ETH, XRP, DOGE, ADA, LINK, AVAX, LTC, DOT, ATOM, UNI, NEAR, SUI, BNB — semuanya terverifikasi tersedia di Coinbase Exchange API (TRX tidak ditambahkan karena tidak tersedia / 404 di Coinbase)
 - **Pengaturan lengkap**: jumlah per pembelian (USD), frekuensi (harian / mingguan / bulanan),
   rentang waktu (preset 6 bulan sampai 5 tahun, atau tanggal kustom), dan fee per pembelian (%)
 - **Hasil simulasi**:
@@ -32,7 +32,12 @@ bagaimana hasilnya seandainya strategi itu dijalankan di masa lalu.
   - Jumlah koin terkumpul dan harga beli rata-rata
   - Grafik nilai portofolio vs total investasi
   - Perbandingan dengan strategi **lump sum** (beli sekaligus di awal dengan dana yang sama)
-  - Tabel detail per pembelian, bisa diunduh sebagai **CSV**
+  - Tabel detail per pembelian, bisa diunduh sebagai **CSV** (dalam USD)
+  - **Metrik risiko**: max drawdown, volatilitas tahunan, hari terbaik dan hari terburuk
+  - **Perbandingan 2 koin**: jalankan koin kedua dengan pengaturan yang sama, lihat grafik dan hasilnya berdampingan
+  - **Unduh ringkasan & grafik**: ringkasan hasil sebagai CSV (`dca-summary-<koin>-<tanggal>.csv`, dalam USD) dan grafik sebagai PNG (`dca-chart-<koin>-<tanggal>.png`)
+- **Mata uang tampilan USD / IDR**: toggle USD/IDR di form; jumlah per pembelian tetap dalam USD, semua nilai uang yang ditampilkan dikonversi ke IDR. Kurs USD/IDR diambil dari open.er-api.com, cadangan CoinGecko (USDT/IDR), lalu kurs terakhir yang tersimpan; kalau tidak ada kurs, tampilan tetap USD dengan catatan
+- **Mode gelap**: tombol Mode Gelap/Terang di header, tersimpan di browser dan mengikuti pengaturan sistem saat pertama kali dibuka
 - **Skenario tersimpan**: simpan konfigurasi beserta ringkasan hasilnya, muat ulang,
   atau hapus kapan saja (tersimpan di localStorage browser)
 
@@ -41,10 +46,14 @@ bagaimana hasilnya seandainya strategi itu dijalankan di masa lalu.
 1. Buka `index.html` di browser (klik dua kali, atau jalankan server statis apa pun).
 2. Pilih koin, jumlah per pembelian, frekuensi, rentang waktu, dan fee.
 3. Klik **Jalankan Simulasi** dan tunggu data harga diambil.
-4. Lihat hasilnya, bandingkan dengan lump sum, atau unduh detail pembelian sebagai CSV.
+4. Lihat hasilnya, bandingkan dengan lump sum dan koin kedua (kalau dipilih), atau unduh detail pembelian sebagai CSV, ringkasan sebagai CSV, dan grafik sebagai PNG.
 5. Kalau strateginya menarik, beri nama lalu klik **Simpan Skenario Ini**.
+6. Pakai tombol USD/IDR untuk mengganti mata uang tampilan, dan tombol Mode Gelap di header untuk mengganti tema.
 
 ## Sumber data
+
+Kurs USD/IDR untuk tampilan IDR diambil dari [open.er-api.com](https://open.er-api.com/v6/latest/USD)
+dengan cadangan CoinGecko (`tether` dalam IDR) dan kurs terakhir yang tersimpan di browser.
 
 Harga historis diambil langsung di browser dari
 [Coinbase Exchange public API](https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getproductcandles)
