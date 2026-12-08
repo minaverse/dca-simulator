@@ -82,3 +82,9 @@ harian terakhir yang tersedia.
 | `styles.css` | Tampilan |
 | `app.js` | Logika simulasi, grafik, CSV, dan skenario tersimpan |
 | `README.md` | Dokumentasi ini |
+
+## Contributors
+
+Thanks to all contributors ❤
+
+[![Contributors](https://contrib.rocks/image?repo=minaverse/dca-simulator)](https://github.com/minaverse/dca-simulator/graphs/contributors)
