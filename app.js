@@ -66,8 +66,31 @@ let currentCompareCoin = null;
 let selectedRange = '2y';   // preset default
 let currency = 'USD';
 try { const c = localStorage.getItem(CURRENCY_KEY); if (c === 'IDR' || c === 'USD') currency = c; } catch (e) { /* abaikan */ }
+const RATE_TTL_MS = 24 * 60 * 60 * 1000; // kurs tersimpan dianggap kedaluwarsa setelah 24 jam
 let usdIdrRate = null;
-try { const r = Number(localStorage.getItem(RATE_KEY)); if (r > 0) usdIdrRate = r; } catch (e) { /* abaikan */ }
+let usdIdrRateAt = 0; // kapan kurs terakhir didapat (epoch ms, 0 = tidak diketahui)
+try {
+  const raw = localStorage.getItem(RATE_KEY);
+  if (raw) {
+    let parsed = null;
+    try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+    if (typeof parsed === 'number' && parsed > 0) {
+      // format lama: angka mentah tanpa stempel waktu — pakai sebagai kurs kedaluwarsa
+      usdIdrRate = parsed; usdIdrRateAt = 0;
+    } else if (parsed && Number(parsed.rate) > 0) {
+      usdIdrRate = Number(parsed.rate); usdIdrRateAt = Number(parsed.at) || 0;
+    } else {
+      const r = Number(raw);
+      if (r > 0) { usdIdrRate = r; usdIdrRateAt = 0; }
+    }
+  }
+} catch (e) { /* abaikan */ }
+function rateIsFresh() { return usdIdrRate != null && usdIdrRateAt > 0 && (Date.now() - usdIdrRateAt) < RATE_TTL_MS; }
+function saveRate(rate) {
+  usdIdrRate = rate;
+  usdIdrRateAt = Date.now();
+  try { localStorage.setItem(RATE_KEY, JSON.stringify({ rate, at: usdIdrRateAt })); } catch (e) { /* abaikan */ }
+}
 
 /* ---------- format ---------- */
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -110,7 +133,7 @@ async function fetchUsdIdrRate() {
     if (res.ok) {
       const data = await res.json();
       const rate = data && data.rates && Number(data.rates.IDR);
-      if (rate > 0) { usdIdrRate = rate; try { localStorage.setItem(RATE_KEY, String(rate)); } catch (e) { /* abaikan */ } return rate; }
+      if (rate > 0) { saveRate(rate); return rate; }
     }
   } catch (e) { /* lanjut ke fallback */ }
   try {
@@ -118,7 +141,7 @@ async function fetchUsdIdrRate() {
     if (res2.ok) {
       const data2 = await res2.json();
       const rate2 = data2 && data2.tether && Number(data2.tether.idr);
-      if (rate2 > 0) { usdIdrRate = rate2; try { localStorage.setItem(RATE_KEY, String(rate2)); } catch (e) { /* abaikan */ } return rate2; }
+      if (rate2 > 0) { saveRate(rate2); return rate2; }
     }
   } catch (e) { /* abaikan */ }
   return usdIdrRate;
@@ -127,13 +150,23 @@ async function fetchUsdIdrRate() {
 function updateCurrencyUI() {
   if (els.btnUsd) els.btnUsd.setAttribute('aria-pressed', String(currency === 'USD'));
   if (els.btnIdr) els.btnIdr.setAttribute('aria-pressed', String(currency === 'IDR'));
-  if (els.idrNote) els.idrNote.hidden = !(currency === 'IDR' && !usdIdrRate);
+  if (els.idrNote) {
+    if (currency !== 'IDR') els.idrNote.hidden = true;
+    else if (!usdIdrRate) { els.idrNote.hidden = false; els.idrNote.textContent = 'Kurs USD/IDR belum tersedia, tampilan tetap USD.'; }
+    else if (!rateIsFresh()) {
+      els.idrNote.hidden = false;
+      els.idrNote.textContent = usdIdrRateAt > 0
+        ? 'Kurs USD/IDR sudah lebih dari 24 jam — menampilkan dengan kurs terakhir yang tersimpan (' + dateFmt.format(new Date(usdIdrRateAt)) + ').'
+        : 'Kurs USD/IDR sudah lebih dari 24 jam — menampilkan dengan kurs terakhir yang tersimpan.';
+    }
+    else els.idrNote.hidden = true;
+  }
 }
 
 async function setCurrency(next) {
   currency = next;
   try { localStorage.setItem(CURRENCY_KEY, currency); } catch (e) { /* abaikan */ }
-  if (currency === 'IDR' && !usdIdrRate) await fetchUsdIdrRate();
+  if (currency === 'IDR' && !rateIsFresh()) await fetchUsdIdrRate();
   updateCurrencyUI();
   if (currentResult && currentConfig) renderResults(currentConfig, currentResult, currentCompareResult, { scroll: false });
   renderScenarios();
@@ -288,15 +321,32 @@ function computeDCA(candles, config) {
     if (rets.length > 0) {
       risk.bestDay = Math.max(...rets) * 100;
       risk.worstDay = Math.min(...rets) * 100;
-      const mean = rets.reduce((s, v) => s + v, 0) / rets.length;
-      const variance = rets.reduce((s, v) => s + (v - mean) * (v - mean), 0) / rets.length;
-      risk.volatility = Math.sqrt(variance) * Math.sqrt(365) * 100;
+      if (rets.length > 1) {
+        const mean = rets.reduce((s, v) => s + v, 0) / rets.length;
+        // varians sampel (N−1), standar untuk estimasi volatilitas
+        const variance = rets.reduce((s, v) => s + (v - mean) * (v - mean), 0) / (rets.length - 1);
+        risk.volatility = Math.sqrt(variance) * Math.sqrt(365) * 100;
+      }
     }
   }
+  // Max drawdown dari nilai portofolio HARIAN (koin terkumpul x harga penutupan
+  // tiap hari), bukan cuma di tanggal pembelian — penurunan di antara pembelian
+  // ikut tertangkap.
   let peak = 0, maxDd = 0;
-  for (const pr of purchases) {
-    if (pr.valueAtDate > peak) peak = pr.valueAtDate;
-    if (peak > 0) maxDd = Math.max(maxDd, ((peak - pr.valueAtDate) / peak) * 100);
+  let pi = 0;
+  for (const c of candles) {
+    while (pi < purchases.length && purchases[pi].date.getTime() <= c.time) pi++;
+    const coinsHeld = pi > 0 ? purchases[pi - 1].cumCoins : 0;
+    const val = coinsHeld * c.close;
+    if (val > peak) peak = val;
+    if (peak > 0) maxDd = Math.max(maxDd, ((peak - val) / peak) * 100);
+  }
+  // pembelian terakhir (tanggalnya setelah candle terakhir) ikut dihitung pada
+  // harga penutupan terakhir
+  if (purchases.length > 0 && candles.length > 0) {
+    const finalVal = purchases[purchases.length - 1].cumCoins * candles[candles.length - 1].close;
+    if (finalVal > peak) peak = finalVal;
+    if (peak > 0) maxDd = Math.max(maxDd, ((peak - finalVal) / peak) * 100);
   }
   if (purchases.length > 0) risk.maxDrawdown = maxDd;
 
@@ -442,10 +492,22 @@ function drawChart(purchases, comparePurchases, compareCoin) {
   drawLine(ctx, pts, x, y, (p) => p.cumInvested, '#d97706');
   // garis nilai portofolio
   drawLine(ctx, pts, x, y, (p) => p.valueAtDate, isDark ? '#818cf8' : '#4f46e5', true);
-  // garis koin kedua (tanggal sama, jadi pakai indeks yang sama)
+  // garis koin kedua — tiap titik diposisikan berdasarkan TANGGALNYA pada sumbu
+  // garis utama, bukan direntangkan mengikuti panjang datanya sendiri. Koin
+  // yang lebih muda (mis. SUI di rentang 5 tahun) jadi mulai dari tanggal yang
+  // benar, bukan dari awal grafik.
   if (comparePts) {
-    const cx = (i) => padL + (comparePts.length === 1 ? plotW / 2 : (i / (comparePts.length - 1)) * plotW);
-    drawLine(ctx, comparePts, cx, y, (cp) => cp.valueAtDate, '#0ea5e9', false);
+    const xForDate = (t) => {
+      if (pts.length === 1) return padL + plotW / 2;
+      let lo = 0, hi = pts.length - 1, ans = 0;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (pts[mid].date.getTime() <= t) { ans = mid; lo = mid + 1; }
+        else hi = mid - 1;
+      }
+      return x(ans);
+    };
+    drawLine(ctx, comparePts, (i) => xForDate(comparePts[i].date.getTime()), y, (cp) => cp.valueAtDate, '#0ea5e9', false);
   }
 }
 
@@ -535,7 +597,7 @@ function exportSummary() {
 }
 
 function exportChartPng() {
-  if (!currentResult) return;
+  if (!currentResult || !currentConfig) return;
   const coin = currentConfig.coin.toLowerCase();
   const date = toISODate(new Date());
   els.chart.toBlob((blob) => {
@@ -656,7 +718,9 @@ async function runSimulation(event) {
     currentConfig = config;
     let compareWarning = null;
     // koin kedua (opsional, koin berbeda, jadwal sama)
-    if (config.compareCoin && config.compareCoin !== config.coin && COINS[config.compareCoin]) {
+    if (config.compareCoin && config.compareCoin === config.coin) {
+      compareWarning = `Koin kedua sama dengan koin utama (${config.coin}) — perbandingan diabaikan.`;
+    } else if (config.compareCoin && COINS[config.compareCoin]) {
       try {
         const candles2 = await fetchCandles(COINS[config.compareCoin].product, config.start, config.end);
         if (candles2.length > 0) {
@@ -664,7 +728,11 @@ async function runSimulation(event) {
           if (result2.purchases.length > 0) {
             currentCompareResult = result2;
             currentCompareCoin = config.compareCoin;
+          } else {
+            compareWarning = `Koin kedua (${config.compareCoin}) tidak punya pembelian pada rentang ini — perbandingan diabaikan.`;
           }
+        } else {
+          compareWarning = `Koin kedua (${config.compareCoin}) tidak punya data harga pada rentang ini — perbandingan diabaikan.`;
         }
       } catch (e) {
         console.error(e);

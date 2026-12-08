@@ -53,7 +53,10 @@ bagaimana hasilnya seandainya strategi itu dijalankan di masa lalu.
 ## Sumber data
 
 Kurs USD/IDR untuk tampilan IDR diambil dari [open.er-api.com](https://open.er-api.com/v6/latest/USD)
-dengan cadangan CoinGecko (`tether` dalam IDR) dan kurs terakhir yang tersimpan di browser.
+dengan cadangan CoinGecko (harga `tether` dalam IDR — proksi, bisa sedikit berbeda dari kurs
+valas resmi) dan kurs terakhir yang tersimpan di browser. Kurs tersimpan dianggap kedaluwarsa
+setelah 24 jam; bila sudah kedaluwarsa, aplikasi menampilkan peringatan dan tetap memakai
+kurs terakhir sampai kurs baru berhasil diambil.
 
 Harga historis diambil langsung di browser dari
 [Coinbase Exchange public API](https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getproductcandles)
