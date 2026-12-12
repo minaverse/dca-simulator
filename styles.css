@@ -113,6 +113,9 @@ body.sidebar-collapsed .app-shell { grid-template-columns: 76px minmax(0, 1fr); 
 .nav-item.is-active::before { top: -22px; border-bottom-right-radius: 22px; box-shadow: 8px 8px 0 8px var(--sheet); }
 .nav-item.is-active::after { bottom: -22px; border-top-right-radius: 22px; box-shadow: 8px -8px 0 8px var(--sheet); }
 .sidebar-footer { position: relative; margin-top: auto; padding: 16px 14px 18px; display: flex; align-items: center; gap: 9px; }
+.language-toggle { display: inline-flex; padding: 3px; border: 1px solid var(--glass-border); border-radius: 999px; background: rgba(2,31,24,.24); backdrop-filter: blur(12px); }
+.language-toggle button { border: 0; border-radius: 999px; padding: 6px 10px; background: transparent; color: var(--sidebar-muted); cursor: pointer; font-size: 12px; font-weight: 800; }
+.language-toggle button[aria-pressed="true"] { background: #fbfdfc; color: #04382b; }
 .sidebar-tool { width: 40px; height: 40px; flex-basis: 40px; }
 .collapse-btn svg { transition: transform .3s; }
 body.sidebar-collapsed .collapse-btn svg { transform: rotate(180deg); }
@@ -122,6 +125,8 @@ body.sidebar-collapsed .sidebar-nav { padding-left: 0; align-items: center; }
 body.sidebar-collapsed .nav-item { width: 52px; height: 52px; min-height: 52px; padding: 6px; justify-content: center; border-radius: 50%; }
 body.sidebar-collapsed .nav-item.is-active::before, body.sidebar-collapsed .nav-item.is-active::after { display: none; }
 body.sidebar-collapsed .sidebar-footer { flex-direction: column; padding-inline: 10px; }
+body.sidebar-collapsed .language-toggle { flex-direction: column; }
+body.sidebar-collapsed .language-toggle button { padding-inline: 8px; }
 .drawer-overlay { position: fixed; inset: 0; z-index: 55; background: rgba(2, 24, 18, .58); backdrop-filter: blur(3px); }
 
 .content-wrap { min-width: 0; height: 100dvh; overflow-y: auto; overflow-x: hidden; background: var(--sheet); scroll-behavior: smooth; }
@@ -309,6 +314,7 @@ thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .45px; co
   body.sidebar-collapsed .nav-item { width: 100%; height: auto; min-height: 52px; padding: 7px 16px 7px 8px; justify-content: flex-start; border-radius: 999px 0 0 999px; }
   body.sidebar-collapsed .nav-item.is-active::before, body.sidebar-collapsed .nav-item.is-active::after { display: block; }
   body.sidebar-collapsed .sidebar-footer { flex-direction: row; padding: 16px 14px 18px; }
+  body.sidebar-collapsed .language-toggle { flex-direction: row; }
   .page-inner { padding: 26px 16px 44px; }
   .hero { grid-template-columns: 1fr; padding-top: 12px; }
   .steps-grid { grid-template-columns: 1fr; }
