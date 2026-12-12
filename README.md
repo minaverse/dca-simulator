@@ -24,6 +24,9 @@ bagaimana hasilnya seandainya strategi itu dijalankan di masa lalu.
 
 ## Fitur
 
+- **UI sidebar emerald** yang bisa diperluas/dikecilkan, dengan halaman Home, Simulator, Perbandingan, Skenario Tersimpan, dan Pengaturan; di mobile memakai top bar dan drawer rata tepi
+- **Dwibahasa Indonesia/English**, termasuk format angka mengikuti bahasa; Home berisi How to Use dan About Us
+
 - **15 koin**: SOL, BTC, ETH, XRP, DOGE, ADA, LINK, AVAX, LTC, DOT, ATOM, UNI, NEAR, SUI, BNB — semuanya terverifikasi tersedia di Coinbase Exchange API (TRX tidak ditambahkan karena tidak tersedia / 404 di Coinbase)
 - **Pengaturan lengkap**: jumlah per pembelian (USD), frekuensi (harian / mingguan / bulanan),
   rentang waktu (preset 6 bulan sampai 5 tahun, atau tanggal kustom), dan fee per pembelian (%)
@@ -37,18 +40,20 @@ bagaimana hasilnya seandainya strategi itu dijalankan di masa lalu.
   - **Perbandingan dengan koin pilihan**: jalankan koin kedua dengan pengaturan yang sama, lihat grafik dan hasilnya berdampingan (judul kartu dan label mengikuti koin pembanding yang dipilih)
   - **Unduh ringkasan & grafik**: ringkasan hasil sebagai CSV (`dca-summary-<koin>-<tanggal>.csv`, dalam USD) dan grafik sebagai PNG (`dca-chart-<koin>-<tanggal>.png`)
 - **Mata uang tampilan USD / IDR**: toggle USD/IDR di form; jumlah per pembelian tetap dalam USD, semua nilai uang yang ditampilkan dikonversi ke IDR. Kurs USD/IDR diambil dari open.er-api.com, cadangan CoinGecko (USDT/IDR), lalu kurs terakhir yang tersimpan; kalau tidak ada kurs, tampilan tetap USD dengan catatan
-- **Mode gelap**: tombol Mode Gelap/Terang di header, tersimpan di browser dan mengikuti pengaturan sistem saat pertama kali dibuka
-- **Skenario tersimpan**: simpan konfigurasi beserta ringkasan hasilnya, muat ulang,
-  atau hapus kapan saja (tersimpan di localStorage browser)
+- **Mode gelap**: tema terang/gelap dari sidebar atau Pengaturan, tersimpan di browser dan mengikuti pengaturan sistem saat pertama kali dibuka
+- **Skenario tersimpan**: simpan konfigurasi beserta ringkasan hasilnya dari halaman Simulator, lalu muat ulang
+  atau hapus kapan saja di halaman Skenario Tersimpan (tersimpan di localStorage browser)
+- **Pengaturan**: bahasa, tema, mata uang bawaan, fee bawaan, dan hapus semua skenario
 
 ## Cara memakai
 
-1. Buka `index.html` di browser (klik dua kali, atau jalankan server statis apa pun).
+1. Buka `index.html` di browser (klik dua kali, atau jalankan server statis apa pun), lalu masuk ke halaman **Simulator**.
 2. Pilih koin, jumlah per pembelian, frekuensi, rentang waktu, dan fee.
 3. Klik **Jalankan Simulasi** dan tunggu data harga diambil.
-4. Lihat hasilnya, bandingkan dengan lump sum dan koin kedua (kalau dipilih), atau unduh detail pembelian sebagai CSV, ringkasan sebagai CSV, dan grafik sebagai PNG.
-5. Kalau strateginya menarik, beri nama lalu klik **Simpan Skenario Ini**.
-6. Pakai tombol USD/IDR untuk mengganti mata uang tampilan, dan tombol Mode Gelap di header untuk mengganti tema.
+4. Lihat hasilnya atau unduh detail pembelian sebagai CSV, ringkasan sebagai CSV, dan grafik sebagai PNG.
+5. Buka halaman **Perbandingan** untuk membandingkan hasil terakhir dengan lump sum dan koin kedua.
+6. Kalau strateginya menarik, beri nama di hasil Simulator lalu klik **Simpan Skenario Ini**; skenario dikelola di halaman **Skenario Tersimpan**.
+7. Pakai tombol USD/IDR untuk mengganti mata uang tampilan, toggle ID/EN untuk bahasa, dan Pengaturan untuk tema serta nilai bawaan.
 
 ## Sumber data
 
