@@ -37,7 +37,7 @@ const MAX_CHART_POINTS = 400;
 const $ = (id) => document.getElementById(id);
 const els = {
   form: $('simForm'), coin: $('coinSelect'), compareCoin: $('compareCoinSelect'),
-  btnUsd: $('btnUsd'), btnIdr: $('btnIdr'), idrNote: $('idrNote'), btnTheme: $('btnTheme'),
+  btnUsd: $('btnUsd'), btnIdr: $('btnIdr'), idrNote: $('idrNote'),
   amount: $('amountInput'),
   frequency: $('frequencySelect'), fee: $('feeInput'),
   customDates: $('customDates'), startDate: $('startDate'), endDate: $('endDate'),
@@ -352,11 +352,12 @@ const ICON_SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const ICON_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  if (els.btnTheme) {
-    // ikon menunjukkan mode yang akan diaktifkan: bulan di mode terang, matahari di mode gelap
-    els.btnTheme.innerHTML = theme === 'dark' ? ICON_SUN : ICON_MOON;
-    els.btnTheme.setAttribute('aria-label', theme === 'dark' ? t('enableLight') : t('enableDark'));
-  }
+  // semua toggle tema (pojok kanan atas, top bar mobile, kaki sidebar) selalu sinkron;
+  // ikon menunjukkan mode yang akan diaktifkan: bulan di mode terang, matahari di mode gelap
+  document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+    btn.innerHTML = theme === 'dark' ? ICON_SUN : ICON_MOON;
+    btn.setAttribute('aria-label', theme === 'dark' ? t('enableLight') : t('enableDark'));
+  });
   try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* abaikan */ }
 }
 function initTheme() {
@@ -1143,10 +1144,10 @@ if (els.summaryBtn) els.summaryBtn.addEventListener('click', exportSummary);
 if (els.chartPngBtn) els.chartPngBtn.addEventListener('click', exportChartPng);
 if (els.btnUsd) els.btnUsd.addEventListener('click', async () => { await setCurrency('USD'); syncSettingsUI(); });
 if (els.btnIdr) els.btnIdr.addEventListener('click', async () => { await setCurrency('IDR'); syncSettingsUI(); });
-if (els.btnTheme) els.btnTheme.addEventListener('click', () => {
+document.querySelectorAll('[data-theme-toggle]').forEach((btn) => btn.addEventListener('click', () => {
   applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); syncSettingsUI();
   if (currentResult) { drawChart(els.chart, currentResult.purchases, null, null); renderCompare(); }
-});
+}));
 els.saveScenarioBtn.addEventListener('click', saveScenario);
 
 els.scenariosList.addEventListener('click', (e) => {
