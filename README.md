@@ -16,7 +16,7 @@ bagaimana hasilnya seandainya strategi itu dijalankan di masa lalu.
 
 ### Data
 
-![Coinbase](https://img.shields.io/badge/Coinbase-0052FF?logo=coinbase&logoColor=white)
+![Gate.io](https://img.shields.io/badge/Gate.io-2354E6?logo=gate.io&logoColor=white)
 
 ### Hosting
 
@@ -27,7 +27,7 @@ bagaimana hasilnya seandainya strategi itu dijalankan di masa lalu.
 - **UI sidebar emerald** yang bisa diperluas/dikecilkan, dengan halaman Home, Simulator, Perbandingan, Skenario Tersimpan, dan Pengaturan; di mobile memakai top bar dan drawer rata tepi
 - **Dwibahasa Indonesia/English**, termasuk format angka mengikuti bahasa; Home berisi How to Use dan About Us
 
-- **15 koin**: SOL, BTC, ETH, XRP, DOGE, ADA, LINK, AVAX, LTC, DOT, ATOM, UNI, NEAR, SUI, BNB — semuanya terverifikasi tersedia di Coinbase Exchange API (TRX tidak ditambahkan karena tidak tersedia / 404 di Coinbase)
+- **15 koin**: SOL, BTC, ETH, XRP, DOGE, ADA, LINK, AVAX, LTC, DOT, ATOM, UNI, NEAR, SUI, BNB — semuanya terverifikasi tersedia sebagai pasangan USDT di Gate.io. Bila tanggal mulai mendahului data pertama koin (mis. SUI sebelum 2023), hasil menampilkan peringatan rentang efektif dan jumlah pembelian yang dilewati
 - **Pengaturan lengkap**: jumlah per pembelian (USD), frekuensi (harian / mingguan / bulanan),
   rentang waktu (preset 6 bulan sampai 5 tahun, atau tanggal kustom), dan fee per pembelian (%)
 - **Hasil simulasi**:
@@ -64,11 +64,14 @@ setelah 24 jam; bila sudah kedaluwarsa, aplikasi menampilkan peringatan dan teta
 kurs terakhir sampai kurs baru berhasil diambil.
 
 Harga historis diambil langsung di browser dari
-[Coinbase Exchange public API](https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getproductcandles)
-(`GET /products/{KOIN}-USD/candles`, granularity harian, tanpa API key).
-Rentang yang lebih panjang dari 300 hari diambil bertahap (maksimum 300 candle
-per request) lalu digabung. Harga valuasi akhir memakai harga penutupan candle
-harian terakhir yang tersedia.
+[Gate.io public API](https://www.gate.io/docs/developers/apiv4/en/#list-candlesticks)
+(`GET /api/v4/spot/candlesticks?currency_pair={KOIN}_USDT&interval=1d`, tanpa API key).
+Pasangan yang dipakai adalah USDT (diperlakukan setara USD). Rentang yang lebih
+panjang dari 1.000 hari diambil bertahap (maksimum 1.000 candle per request)
+lalu digabung. Harga valuasi akhir memakai harga penutupan candle harian
+terakhir yang tersedia. Bila tanggal mulai lebih awal dari data pertama koin
+di Gate.io, pembelian sebelum data tersedia dilewati dan aplikasi menampilkan
+peringatan beserta rentang efektifnya.
 
 ## Catatan
 
@@ -77,7 +80,7 @@ harian terakhir yang tersedia.
 - Aplikasi ini hanya alat edukasi — **bukan saran keuangan atau investasi**.
   Kinerja masa lalu tidak menjamin hasil di masa depan.
 - Aplikasi berjalan sepenuhnya di sisi klien; tidak ada data yang dikirim ke
-  server mana pun selain permintaan harga ke API publik Coinbase.
+  server mana pun selain permintaan harga ke API publik Gate.io.
 
 ## Struktur file
 

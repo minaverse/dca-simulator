@@ -1,30 +1,30 @@
 /* DCA Simulator — standalone, vanilla JS.
-   Harga historis diambil dari Coinbase Exchange public API (tanpa API key).
-   Endpoint: GET /products/{PRODUCT}-USD/candles?start=&end=&granularity=86400
-   Maksimum 300 candle per request, jadi rentang panjang dipecah jadi beberapa
+   Harga historis diambil dari Gate.io public API (tanpa API key), pasangan USDT.
+   Endpoint: GET /api/v4/spot/candlesticks?currency_pair={KOIN}_USDT&interval=1d
+   Maksimum 1.000 candle per request, jadi rentang panjang dipecah jadi beberapa
    jendela (chunk) lalu digabung. */
 'use strict';
 
 const COINS = {
-  SOL:  { name: 'Solana',   product: 'SOL-USD' },
-  BTC:  { name: 'Bitcoin',  product: 'BTC-USD' },
-  ETH:  { name: 'Ethereum', product: 'ETH-USD' },
-  XRP:  { name: 'Ripple',   product: 'XRP-USD' },
-  DOGE: { name: 'Dogecoin', product: 'DOGE-USD' },
-  ADA:  { name: 'Cardano',  product: 'ADA-USD' },
-  LINK: { name: 'Chainlink',product: 'LINK-USD' },
-  AVAX: { name: 'Avalanche',product: 'AVAX-USD' },
-  LTC:  { name: 'Litecoin', product: 'LTC-USD' },
-  DOT:  { name: 'Polkadot', product: 'DOT-USD' },
-  ATOM: { name: 'Cosmos',   product: 'ATOM-USD' },
-  UNI:  { name: 'Uniswap',  product: 'UNI-USD' },
-  NEAR: { name: 'NEAR Protocol', product: 'NEAR-USD' },
-  SUI:  { name: 'Sui',      product: 'SUI-USD' },
-  BNB:  { name: 'BNB',      product: 'BNB-USD' },
+  SOL:  { name: 'Solana',   product: 'SOL_USDT' },
+  BTC:  { name: 'Bitcoin',  product: 'BTC_USDT' },
+  ETH:  { name: 'Ethereum', product: 'ETH_USDT' },
+  XRP:  { name: 'Ripple',   product: 'XRP_USDT' },
+  DOGE: { name: 'Dogecoin', product: 'DOGE_USDT' },
+  ADA:  { name: 'Cardano',  product: 'ADA_USDT' },
+  LINK: { name: 'Chainlink',product: 'LINK_USDT' },
+  AVAX: { name: 'Avalanche',product: 'AVAX_USDT' },
+  LTC:  { name: 'Litecoin', product: 'LTC_USDT' },
+  DOT:  { name: 'Polkadot', product: 'DOT_USDT' },
+  ATOM: { name: 'Cosmos',   product: 'ATOM_USDT' },
+  UNI:  { name: 'Uniswap',  product: 'UNI_USDT' },
+  NEAR: { name: 'NEAR Protocol', product: 'NEAR_USDT' },
+  SUI:  { name: 'Sui',      product: 'SUI_USDT' },
+  BNB:  { name: 'BNB',      product: 'BNB_USDT' },
 };
 
-const API_BASE = 'https://api.exchange.coinbase.com';
-const CHUNK_DAYS = 290; // di bawah batas 300 candle per request
+const API_BASE = 'https://api.gateio.ws/api/v4/spot/candlesticks';
+const CHUNK_DAYS = 1000; // batas Gate.io: maksimum 1.000 candle per request
 const STORAGE_KEY = 'dcaSimulator.scenarios.v1';
 const CURRENCY_KEY = 'dcaSimulator.currency.v1';
 const RATE_KEY = 'dcaSimulator.usdIdr.v1';
@@ -43,7 +43,7 @@ const els = {
   customDates: $('customDates'), startDate: $('startDate'), endDate: $('endDate'),
   simulateBtn: $('simulateBtn'), statusMsg: $('statusMsg'),
   results: $('resultsSection'), resultSummary: $('resultSummary'),
-  priceNote: $('priceNote'),
+  priceNote: $('priceNote'), rangeWarning: $('rangeWarning'),
   statTotalInvested: $('statTotalInvested'), statPurchases: $('statPurchases'),
   statFinalValue: $('statFinalValue'), statLastPrice: $('statLastPrice'),
   statProfit: $('statProfit'), statRoi: $('statRoi'),
@@ -56,7 +56,7 @@ const els = {
   statDrawdown: $('statDrawdown'), statVolatility: $('statVolatility'),
   statBestDay: $('statBestDay'), statWorstDay: $('statWorstDay'),
   compare2Card: $('compare2Card'), compare2Title: $('compare2Title'),
-  compare2Desc: $('compare2Desc'), compare2Final: $('compare2Final'),
+  compare2Desc: $('compare2Desc'), compareRangeWarning: $('compareRangeWarning'), compare2Final: $('compare2Final'),
   compare2FinalLabel: $('compare2FinalLabel'), compare2Roi: $('compare2Roi'),
   compare2RoiLabel: $('compare2RoiLabel'), compare2Diff: $('compare2Diff'),
   legendCompare: $('legendCompare'), legendCompareText: $('legendCompareText'),
@@ -120,10 +120,10 @@ const I18N = {
     step2Title: 'Atur jadwalnya', step2Text: 'Pilih harian, mingguan, atau bulanan, lalu tentukan rentang waktu dan fee.',
     step3Title: 'Lihat dan bandingkan', step3Text: 'Jalankan simulasi, baca hasilnya, lalu bandingkan dengan lump sum atau koin lain.',
     aboutTitle: 'About Us',
-    aboutText: 'DCA Simulator dibuat oleh minaverse (Karina) sebagai proyek open source, memakai data harga historis dari Coinbase.',
+    aboutText: 'DCA Simulator dibuat oleh minaverse (Karina) sebagai proyek open source, memakai data harga historis dari Gate.io (pasangan USDT).',
     socialGithub: 'GitHub minaverse', socialX: 'X @shillerchain',
-    footerDisclaimer: 'Simulasi berdasarkan harga historis Coinbase — bukan saran investasi.',
-    coinbaseBadge: 'Data harga: Coinbase',
+    footerDisclaimer: 'Simulasi berdasarkan harga historis Gate.io (USDT) — bukan saran investasi.',
+    dataBadge: 'Data harga: Gate.io (USDT)',
     simulationSettings: 'Pengaturan Simulasi', coin: 'Koin', displayCurrency: 'Mata Uang Tampilan', amountPerPurchase: 'Jumlah per pembelian (USD)',
     frequency: 'Frekuensi pembelian', daily: 'Harian', weekly: 'Mingguan', monthly: 'Bulanan', feePerPurchase: 'Fee per pembelian (%)',
     timeRange: 'Rentang waktu', rangePresets: 'Preset rentang waktu', range6m: '6 bulan', range1y: '1 tahun', range2y: '2 tahun', range3y: '3 tahun', range5y: '5 tahun', custom: 'Kustom',
@@ -154,7 +154,8 @@ const I18N = {
     idrStale: 'Kurs USD/IDR lebih dari 24 jam — memakai kurs terakhir.',
     enableLight: 'Aktifkan mode terang', enableDark: 'Aktifkan mode gelap',
     rangeLast6m: '6 bulan terakhir', rangeLast1y: '1 tahun terakhir', rangeLast2y: '2 tahun terakhir', rangeLast3y: '3 tahun terakhir', rangeLast5y: '5 tahun terakhir',
-    fetchingPrices: 'Mengambil data harga… ({current}/{total})', coinbaseHttp: 'Coinbase mengembalikan HTTP {status}', unknownApi: 'Respons API tidak dikenali',
+    fetchingPrices: 'Mengambil data harga… ({current}/{total})', gateHttp: 'Gate.io mengembalikan HTTP {status}', unknownApi: 'Respons API tidak dikenali',
+    rangeWarning: 'Data harga {coin} di Gate.io baru mulai {dataStart}. Rentang efektif {effStart} – {end}; {skipped} dari {total} pembelian terjadwal dilewati karena belum ada data.',
     valuationPrice: 'Harga terakhir: {price} per {coin} ({date}).', purchasesFee: '{count}× pembelian · fee total {fee}',
     dcaBetter: 'DCA lebih baik dari lump sum', lumpBetter: 'Lump sum lebih baik dari DCA', purchaseCount: '({count} pembelian)',
     compareWith: 'Perbandingan dengan {name} ({coin})', compareSameSettings: '{name} ({coin}) dengan pengaturan yang sama.',
@@ -186,10 +187,10 @@ const I18N = {
     step2Title: 'Set the schedule', step2Text: 'Choose daily, weekly, or monthly, then set the time range and fee.',
     step3Title: 'See and compare', step3Text: 'Run the simulation, read the result, then compare it with a lump sum or another coin.',
     aboutTitle: 'About Us',
-    aboutText: 'DCA Simulator is made by minaverse (Karina) as an open-source project, using historical price data from Coinbase.',
+    aboutText: 'DCA Simulator is made by minaverse (Karina) as an open-source project, using historical price data from Gate.io (USDT pairs).',
     socialGithub: 'GitHub minaverse', socialX: 'X @shillerchain',
-    footerDisclaimer: 'Simulation based on Coinbase historical prices — not investment advice.',
-    coinbaseBadge: 'Price data: Coinbase',
+    footerDisclaimer: 'Simulation based on Gate.io historical prices (USDT) — not investment advice.',
+    dataBadge: 'Price data: Gate.io (USDT)',
     simulationSettings: 'Simulation Settings', coin: 'Coin', displayCurrency: 'Display Currency', amountPerPurchase: 'Amount per purchase (USD)',
     frequency: 'Purchase frequency', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', feePerPurchase: 'Fee per purchase (%)',
     timeRange: 'Time range', rangePresets: 'Time range presets', range6m: '6 months', range1y: '1 year', range2y: '2 years', range3y: '3 years', range5y: '5 years', custom: 'Custom',
@@ -220,7 +221,8 @@ const I18N = {
     idrStale: 'The USD/IDR rate is over 24 hours old — using the last saved rate.',
     enableLight: 'Enable light mode', enableDark: 'Enable dark mode',
     rangeLast6m: 'last 6 months', rangeLast1y: 'last 1 year', rangeLast2y: 'last 2 years', rangeLast3y: 'last 3 years', rangeLast5y: 'last 5 years',
-    fetchingPrices: 'Fetching price data… ({current}/{total})', coinbaseHttp: 'Coinbase returned HTTP {status}', unknownApi: 'Unrecognized API response',
+    fetchingPrices: 'Fetching price data… ({current}/{total})', gateHttp: 'Gate.io returned HTTP {status}', unknownApi: 'Unrecognized API response',
+    rangeWarning: '{coin} price data on Gate.io only starts {dataStart}. Effective range {effStart} – {end}; {skipped} of {total} scheduled purchases were skipped because no data exists yet.',
     valuationPrice: 'Latest price: {price} per {coin} ({date}).', purchasesFee: '{count} purchases · total fees {fee}',
     dcaBetter: 'DCA performed better than lump sum', lumpBetter: 'Lump sum performed better than DCA', purchaseCount: '({count} purchases)',
     compareWith: 'Comparison with {name} ({coin})', compareSameSettings: '{name} ({coin}) with the same settings.',
@@ -281,6 +283,22 @@ function fmtPct(n) {
 }
 function fmtDecimal(n, digits = 2) { return n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }); }
 function toISODate(d) { return d.toISOString().slice(0, 10); }
+// tanggal kalender lokal (toISODate menggeser -1 hari di zona UTC+ seperti WIB)
+function localISODate(d) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+// harga satuan: desimal lebih banyak untuk koin murah agar tidak tampil 0,00
+function fmtPrice(n) {
+  const isIdr = currency === 'IDR' && usdIdrRate;
+  const value = isIdr ? n * usdIdrRate : n;
+  const digits = value >= 1 ? 2 : value >= 0.01 ? 4 : 6;
+  return new Intl.NumberFormat(locale(), {
+    style: 'currency', currency: isIdr ? 'IDR' : 'USD',
+    minimumFractionDigits: isIdr ? 0 : 2,
+    maximumFractionDigits: isIdr ? 0 : digits,
+  }).format(value);
+}
 function parseDateInput(v) { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d); }
 function addDays(d, n) { const c = new Date(d); c.setDate(c.getDate() + n); return c; }
 function addMonths(d, n) {
@@ -376,38 +394,42 @@ function rangeLabel() {
   return { '6m': t('rangeLast6m'), '1y': t('rangeLast1y'), '2y': t('rangeLast2y'), '3y': t('rangeLast3y'), '5y': t('rangeLast5y') }[selectedRange];
 }
 
-/* ---------- ambil harga (Coinbase, chunked) ---------- */
-async function fetchCandles(product, start, end, onStatus = setStatus) {
+/* ---------- ambil harga (Gate.io, chunked) ---------- */
+async function fetchCandles(pair, start, end, onStatus = setStatus) {
+  // Candle harian Gate.io berstempel tengah malam UTC. Ambil mulai sehari
+  // sebelum tanggal mulai (agar pembelian pertama punya harga penutupan)
+  // sampai tanggal akhir; from/to inklusif, maksimum 1.000 candle/request.
+  const fromSec = Math.floor(Date.UTC(start.getFullYear(), start.getMonth(), start.getDate() - 1) / 1000);
+  const toSec = Math.floor(Date.UTC(end.getFullYear(), end.getMonth(), end.getDate()) / 1000);
+  const totalDays = Math.floor((toSec - fromSec) / 86400) + 1;
+  const totalChunks = Math.max(1, Math.ceil(totalDays / CHUNK_DAYS));
   const all = [];
-  let chunkStart = new Date(start);
-  const totalDays = Math.ceil((end - chunkStart) / 86400000) + 1;
-  const totalChunks = Math.ceil(totalDays / CHUNK_DAYS);
   let chunkIdx = 0;
 
-  while (chunkStart <= end) {
+  for (let f = fromSec; f <= toSec; f += CHUNK_DAYS * 86400) {
     chunkIdx += 1;
-    const chunkEnd = addDays(chunkStart, CHUNK_DAYS - 1) > end ? end : addDays(chunkStart, CHUNK_DAYS - 1);
+    const chunkEndSec = Math.min(f + (CHUNK_DAYS - 1) * 86400, toSec);
     onStatus(t('fetchingPrices', { current: chunkIdx, total: totalChunks }), 'loading');
-    const url = `${API_BASE}/products/${product}/candles?start=${toISODate(chunkStart)}T00:00:00Z&end=${toISODate(addDays(chunkEnd, 1))}T00:00:00Z&granularity=86400`;
+    const url = `${API_BASE}?currency_pair=${pair}&interval=1d&from=${f}&to=${chunkEndSec}&limit=1000`;
     const res = await fetch(url);
-    if (!res.ok) throw new Error(t('coinbaseHttp', { status: res.status }));
+    if (!res.ok) throw new Error(t('gateHttp', { status: res.status }));
     const data = await res.json();
     if (!Array.isArray(data)) throw new Error(t('unknownApi'));
     for (const row of data) {
-      // [time, low, high, open, close, volume]
-      all.push({ time: row[0] * 1000, close: row[4] });
+      // [time, quoteVolume, close, high, low, open, baseVolume, windowClosed]
+      const time = Number(row[0]) * 1000;
+      const close = Number(row[2]);
+      if (Number.isFinite(time) && close > 0) all.push({ time, close });
     }
-    chunkStart = addDays(chunkEnd, 1);
-    if (chunkStart <= end) await new Promise((r) => setTimeout(r, 200));
+    if (chunkEndSec < toSec) await new Promise((r) => setTimeout(r, 200));
   }
 
   all.sort((a, b) => a.time - b.time);
-  // buang duplikat tanggal (batas chunk)
+  // buang duplikat stempel waktu (batas chunk)
   const seen = new Set();
   return all.filter((c) => {
-    const k = toISODate(new Date(c.time));
-    if (seen.has(k)) return false;
-    seen.add(k);
+    if (seen.has(c.time)) return false;
+    seen.add(c.time);
     return true;
   });
 }
@@ -523,6 +545,11 @@ function computeDCA(candles, config) {
   return {
     purchases, totalInvested, totalFees, totalCoins,
     finalValue, profit, roi, avgPrice, lastPrice, lastDate, lump, risk,
+    // pembelian terjadwal yang dilewati karena tanggalnya mendahului data
+    // pertama koin ini — ditampilkan sebagai peringatan, tidak diam-diam
+    scheduledCount: dates.length,
+    skippedCount: dates.length - purchases.length,
+    firstCandleDate: candles.length > 0 ? new Date(candles[0].time) : null,
   };
 }
 
@@ -532,21 +559,46 @@ function setStatus(msg, kind) {
   els.statusMsg.className = 'status-msg' + (kind ? ' ' + kind : '');
 }
 
+/* Rentang efektif bila sebagian pembelian terjadwal dilewati karena data
+   koin belum ada; null bila seluruh rentang tercakup data. */
+function effectiveRangeLabel(config, result) {
+  if (result && result.skippedCount > 0 && result.purchases.length > 0) {
+    return dateFmt.format(result.purchases[0].date) + ' – ' + dateFmt.format(config.end);
+  }
+  return null;
+}
+function rangeWarningText(coin, config, result) {
+  if (!result || result.skippedCount <= 0 || result.purchases.length === 0) return '';
+  return t('rangeWarning', {
+    coin,
+    dataStart: dateFmt.format(result.firstCandleDate),
+    effStart: dateFmt.format(result.purchases[0].date),
+    end: dateFmt.format(config.end),
+    skipped: result.skippedCount,
+    total: result.scheduledCount,
+  });
+}
+
 function renderResults(config, result, compareResult, options) {
   const coin = config.coin;
-  els.resultSummary.textContent = `— ${coin} · ${fmtMoney(config.amount)} / ${freqLabel(config.frequency)} · ${rangeLabel()}`;
-  els.priceNote.textContent = t('valuationPrice', { price: fmtMoney(result.lastPrice), coin, date: dateFmt.format(result.lastDate) });
+  els.resultSummary.textContent = `— ${coin} · ${fmtMoney(config.amount)} / ${freqLabel(config.frequency)} · ${effectiveRangeLabel(config, result) || rangeLabel()}`;
+  els.priceNote.textContent = t('valuationPrice', { price: fmtPrice(result.lastPrice), coin, date: dateFmt.format(result.lastDate) });
+  if (els.rangeWarning) {
+    const warning = rangeWarningText(coin, config, result);
+    els.rangeWarning.hidden = !warning;
+    els.rangeWarning.textContent = warning;
+  }
 
   els.statTotalInvested.textContent = fmtMoney(result.totalInvested);
   els.statPurchases.textContent = t('purchasesFee', { count: result.purchases.length, fee: fmtMoney(result.totalFees) });
   els.statFinalValue.textContent = fmtMoney(result.finalValue);
-  els.statLastPrice.textContent = `1 ${coin} = ${fmtMoney(result.lastPrice)}`;
+  els.statLastPrice.textContent = `1 ${coin} = ${fmtPrice(result.lastPrice)}`;
   els.statProfit.textContent = (result.profit >= 0 ? '+' : '−') + fmtMoney(Math.abs(result.profit));
   els.statProfit.className = 'stat-value ' + (result.profit >= 0 ? 'positive' : 'negative');
   els.statRoi.textContent = 'ROI ' + fmtPct(result.roi);
   els.statRoi.className = 'stat-sub ' + (result.roi >= 0 ? 'positive' : 'negative');
   els.statCoins.textContent = `${fmtCoins(result.totalCoins)} ${coin}`;
-  els.statAvgPrice.textContent = fmtMoney(result.avgPrice) + ` / ${coin}`;
+  els.statAvgPrice.textContent = fmtPrice(result.avgPrice) + ` / ${coin}`;
 
   // metrik risiko
   if (result.risk) {
@@ -572,7 +624,7 @@ function renderResults(config, result, compareResult, options) {
   els.purchasesBody.innerHTML = result.purchases.map((p) => `
     <tr>
       <td>${dateFmt.format(p.date)}</td>
-      <td>${fmtMoney(p.price)}</td>
+      <td>${fmtPrice(p.price)}</td>
       <td>${fmtMoney(p.amount)}</td>
       <td>${fmtMoney(p.fee)}</td>
       <td>${fmtCoins(p.coins)}</td>
@@ -599,7 +651,7 @@ function renderCompare() {
   if (!hasResult) return;
   const config = currentConfig;
   const result = currentResult;
-  els.compareContextSummary.textContent = `${config.coin} · ${fmtMoney(config.amount)} / ${freqLabel(config.frequency)} · ${rangeLabelFor(config)} · fee ${fmtDecimal(config.feePct)}%`;
+  els.compareContextSummary.textContent = `${config.coin} · ${fmtMoney(config.amount)} / ${freqLabel(config.frequency)} · ${effectiveRangeLabel(config, result) || rangeLabelFor(config)} · fee ${fmtDecimal(config.feePct)}%`;
   els.legendMainText.textContent = config.coin;
   if (result.lump) {
     els.lumpFinal.textContent = fmtMoney(result.lump.finalValue);
@@ -615,6 +667,11 @@ function renderCompare() {
     const cmpName = COINS[currentCompareCoin] ? COINS[currentCompareCoin].name : currentCompareCoin;
     els.compare2Title.textContent = t('compareWith', { name: cmpName, coin: currentCompareCoin });
     els.compare2Desc.textContent = t('compareSameSettings', { name: cmpName, coin: currentCompareCoin });
+    if (els.compareRangeWarning) {
+      const warning = rangeWarningText(currentCompareCoin, config, currentCompareResult);
+      els.compareRangeWarning.hidden = !warning;
+      els.compareRangeWarning.textContent = warning;
+    }
     els.compare2FinalLabel.textContent = t('finalValueOf', { coin: currentCompareCoin });
     els.compare2RoiLabel.textContent = t('roiOf', { coin: currentCompareCoin });
     els.compare2Card.hidden = false;
@@ -768,7 +825,7 @@ function exportCSV() {
   const rows = [['Tanggal', 'Harga (USD)', 'Investasi (USD)', 'Fee (USD)', 'Koin Dibeli', 'Total Koin']];
   for (const p of currentResult.purchases) {
     rows.push([
-      toISODate(p.date), p.price.toFixed(2), p.amount.toFixed(2),
+      localISODate(p.date), p.price < 0.01 ? p.price.toFixed(8) : p.price.toFixed(2), p.amount.toFixed(2),
       p.fee.toFixed(2), p.coins.toFixed(6), p.cumCoins.toFixed(6),
     ]);
   }
@@ -802,6 +859,7 @@ function exportSummary() {
     ['Frekuensi', freqLabel(currentConfig.frequency)],
     ['Rentang', rangeLabel()],
     ['Fee (%)', currentConfig.feePct],
+    ['Sumber data harga', 'Gate.io (USDT)'],
     ['Mata uang tampilan', currency],
     [],
     ['Total Investasi (USD)', r.totalInvested.toFixed(2)],
@@ -814,6 +872,9 @@ function exportSummary() {
     ['Jumlah Pembelian', r.purchases.length],
     ['Fee Total (USD)', r.totalFees.toFixed(2)],
   ];
+  if (r.skippedCount > 0) {
+    rows.push(['Pembelian dilewati (belum ada data)', `${r.skippedCount} dari ${r.scheduledCount}`]);
+  }
   if (r.lump) {
     rows.push(['Lump Sum Nilai Akhir (USD)', r.lump.finalValue.toFixed(2)]);
     rows.push(['Lump Sum ROI (%)', r.lump.roi.toFixed(2)]);
@@ -896,8 +957,8 @@ function saveScenario() {
     feePct: currentConfig.feePct,
     rangeLabel: rangeLabel(),
     range: currentConfig.range || selectedRange,
-    start: toISODate(currentConfig.start),
-    end: toISODate(currentConfig.end),
+    start: localISODate(currentConfig.start),
+    end: localISODate(currentConfig.end),
     createdAt: new Date().toISOString(),
     result: {
       totalInvested: currentResult.totalInvested,
@@ -1120,8 +1181,8 @@ document.querySelectorAll('.range-btn[data-range]').forEach((btn) => {
     updateRangeUI();
     if (selectedRange === 'custom') {
       const today = new Date();
-      if (!els.endDate.value) els.endDate.value = toISODate(today);
-      if (!els.startDate.value) els.startDate.value = toISODate(addMonths(today, -24));
+      if (!els.endDate.value) els.endDate.value = localISODate(today);
+      if (!els.startDate.value) els.startDate.value = localISODate(addMonths(today, -24));
     }
   });
 });
